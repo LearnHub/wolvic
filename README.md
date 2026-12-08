@@ -7,6 +7,69 @@
   - In "moz_external_vr.h" check "static const int32_t kVRExternalVersion = 20;". This is the protocol version used to exchange data with the engine for WebXR and needs to be the same in Wolvic and Gecko.
 
 
+-------------------------------
+# Avantis build (Chromium engine)
+-------------------------------
+This fork ships the **Chromium** variant of Wolvic. Avantis headsets (CVR6) use the **`aosp`** flavour.
+
+### Clone
+
+```bash
+git clone --recurse-submodules git@github.com:LearnHub/wolvic.git
+cd wolvic
+git remote add upstream https://github.com/Igalia/wolvic.git   # Igalia's repo, for syncing
+git remote set-url --push upstream no_push
+```
+
+The Igalia `third_party` repo is **not** needed for `aosp`. That flavour uses the Khronos OpenXR loader from Maven.
+The Snapdragon Spaces loader the `spaces` flavour needs is committed at `third_party/spaces/libopenxr_loader.so`.
+
+### Prebuilt Chromium engine
+
+Unlike upstream, the engine is committed to this repo. It is **five files from one engine build**. Always update all
+five together: a mismatch (for example a V8 snapshot from a different build) makes every renderer crash at startup.
+
+| File | Contents |
+|---|---|
+| `CHROMIUM_PREBUILT_AARS/Content.aar` | Engine (`libcontent_native.so`) and its Java side |
+| `CHROMIUM_PREBUILT_AARS/ChromiumUi.aar` | Chromium UI classes and resources |
+| `app/src/chromium/assets/icudtl.dat` | ICU data |
+| `app/src/chromium/assets/snapshot_blob_64.bin` | V8 startup snapshot |
+| `app/src/chromium/assets/wolvic.pak` | Engine resources |
+
+The build uses `CHROMIUM_PREBUILT_AARS/` automatically, so `local.properties` only needs `sdk.dir`. To build against
+a different engine (for example one you built yourself), set `chromium_aar=/absolute/path/to/aars` in
+`local.properties`. That overrides the default, but you still have to copy the three asset files into
+`app/src/chromium/assets/` yourself.
+
+To build the engine, follow [CHROMIUM.md](CHROMIUM.md). For an arm64 release build, `args.gn` also needs:
+
+```
+enable_jni_multiplexing = false
+use_hashed_jni_names = false
+include_both_v8_snapshots = false
+use_v8_context_snapshot = false
+```
+
+The first two avoid a `kJniZeroHash` link error. The last two make the engine use `snapshot_blob.bin`
+(copied as `snapshot_blob_64.bin`). Otherwise it expects a `v8_context_snapshot_64.bin` that is never packaged, and
+every page process aborts with "Error loading V8 startup snapshot file".
+
+GitHub refuses files over 100 MiB. `Content.aar` is about 83 MiB, so check its size before committing a new engine.
+
+### Build
+
+Use JDK 21; the Android Studio JBR works. Debug builds are signed with the debug key:
+
+```bash
+./gradlew assembleAospArm64ChromiumGenericDebug
+```
+
+Release builds (`assembleAospArm64ChromiumGenericRelease`) are signed with the Avantis key when these Gradle
+properties are set outside the repo, e.g. in `~/.gradle/gradle.properties`: `avn.store.file`,
+`avn.store.password`, `avn.key.alias` and `avn.key.password`.
+
+
 -------------------
 # Wolvic XR Browser
 -------------------

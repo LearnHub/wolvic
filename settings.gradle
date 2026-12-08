@@ -38,3 +38,12 @@ if (localProperties != null) {
         logger.lifecycle("\tlocalProperties.${prop.key}" + '=' + prop.value)
     }
 }
+
+// Avantis: default the Chromium engine to the prebuilt AARs committed in this repo, so a clean
+// clone gets the Chromium build variants without editing local.properties. A chromium_aar set in
+// local.properties (e.g. pointing at a locally built engine) still takes precedence.
+def inRepoChromiumAars = file('CHROMIUM_PREBUILT_AARS')
+if (!gradle.hasProperty('localProperties.chromium_aar') && new File(inRepoChromiumAars, 'Content.aar').isFile()) {
+    gradle.ext.set('localProperties.chromium_aar', inRepoChromiumAars.absolutePath)
+    logger.lifecycle("\tlocalProperties.chromium_aar=${inRepoChromiumAars.absolutePath} (default: in-repo prebuilt engine)")
+}
