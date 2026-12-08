@@ -8,10 +8,11 @@ import com.igalia.wolvic.browser.api.WSession;
 import com.igalia.wolvic.browser.api.WWebExtensionController;
 import com.igalia.wolvic.browser.components.GeckoWebExtension;
 
+import com.igalia.wolvic.browser.api.WAllowOrDeny;
+
 import org.mozilla.geckoview.AllowOrDeny;
 import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoRuntime;
-import org.mozilla.geckoview.WebExtensionController;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -27,6 +28,11 @@ class WebExtensionControllerImpl implements WWebExtensionController {
     public WebExtensionControllerImpl(GeckoRuntime aRuntime) {
         mRuntime = aRuntime;
         mController = mRuntime.getWebExtensionController();
+    }
+
+    @Override
+    public boolean areExtensionsSupported() {
+        return true;
     }
 
     @Nullable
@@ -46,15 +52,22 @@ class WebExtensionControllerImpl implements WWebExtensionController {
         mController.setPromptDelegate(new org.mozilla.geckoview.WebExtensionController.PromptDelegate() {
             @Nullable
             @Override
-            public GeckoResult<AllowOrDeny> onInstallPrompt(@NonNull org.mozilla.geckoview.WebExtension extension, @NonNull String[] permissions, @NonNull String[] origins) {
-                return Utils.map(ResultImpl.from(mPromptDelegate.onInstallPrompt(new GeckoWebExtension(extension, mRuntime))));
+            public GeckoResult<org.mozilla.geckoview.WebExtension.PermissionPromptResponse> onInstallPromptRequest(@NonNull org.mozilla.geckoview.WebExtension extension, @NonNull String[] permissions, @NonNull String[] origins, @NonNull String[] dataCollectionPermissions) {
+                WResult<WAllowOrDeny> result = mPromptDelegate.onInstallPrompt(new GeckoWebExtension(extension, mRuntime));
+                if (result == null) {
+                    return null;
+                }
+                return ResultImpl.from(result).map(value -> {
+                    boolean granted = value == WAllowOrDeny.ALLOW;
+
+                    return new org.mozilla.geckoview.WebExtension.PermissionPromptResponse(granted, false, false);
+                });
             }
 
             @Nullable
             @Override
-            public GeckoResult<AllowOrDeny> onUpdatePrompt(@NonNull org.mozilla.geckoview.WebExtension currentlyInstalled, @NonNull org.mozilla.geckoview.WebExtension updatedExtension, @NonNull String[] newPermissions, @NonNull String[] newOrigins) {
-                return Utils.map(ResultImpl.from(mPromptDelegate.onUpdatePrompt(new GeckoWebExtension(currentlyInstalled, mRuntime),
-                        new GeckoWebExtension(updatedExtension, mRuntime), newPermissions, newOrigins)));
+            public GeckoResult<AllowOrDeny> onUpdatePrompt(@NonNull org.mozilla.geckoview.WebExtension extension, @NonNull String[] newPermissions, @NonNull String[] newOrigins, @NonNull String[] newDataCollectionPermissions) {
+                return Utils.map(ResultImpl.from(mPromptDelegate.onUpdatePrompt(new GeckoWebExtension(extension, mRuntime), newPermissions, newOrigins, newDataCollectionPermissions)));
             }
         });
     }

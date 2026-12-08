@@ -105,7 +105,6 @@ struct DeviceDelegateOpenXR::State {
   ImmersiveDisplayPtr immersiveDisplay;
   int reorientCount = -1;
   vrb::Matrix reorientMatrix = vrb::Matrix::Identity();
-  device::CPULevel minCPULevel = device::CPULevel::Normal;
   device::DeviceType deviceType = device::UnknownType;
   std::vector<const XrCompositionLayerBaseHeader*> frameEndLayers;
   std::function<void()> controllersCreatedCallback;
@@ -145,7 +144,6 @@ struct DeviceDelegateOpenXR::State {
     for (int i = 0; i < 2; ++i) {
       cameras[i] = vrb::CameraEye::Create(localContext->GetRenderThreadCreationContext());
     }
-    layersEnabled = VRBrowser::AreLayersEnabled();
 
 #ifndef HVR
     PFN_xrInitializeLoaderKHR initializeLoaderKHR;
@@ -315,6 +313,7 @@ struct DeviceDelegateOpenXR::State {
     CHECK_XRCMD(xrGetSystemProperties(instance, system, &systemProperties))
     VRB_LOG("OpenXR system name: %s", systemProperties.systemName);
 
+    layersEnabled = systemProperties.graphicsProperties.maxLayerCount > 1 && OpenXRExtensions::IsExtensionSupported(XR_KHR_ANDROID_SURFACE_SWAPCHAIN_EXTENSION_NAME);
     if (systemProperties.graphicsProperties.maxLayerCount == 0)
         VRB_ERROR("OpenXR runtime reports 0 layers. There must be at least 1");
 
@@ -502,7 +501,11 @@ struct DeviceDelegateOpenXR::State {
 
     uint32_t displayRefreshRateCount = 0;
     CHECK_XRCMD(OpenXRExtensions::sXrEnumerateDisplayRefreshRatesFB(session, 0, &displayRefreshRateCount, nullptr));
-    CHECK(displayRefreshRateCount > 0);
+    if (displayRefreshRateCount == 0) {
+        VRB_ERROR("OpenXR runtime reports 0 display refresh rates but XR_FB_display_refresh_rate is supported");
+        return;
+    }
+
     refreshRates.resize(displayRefreshRateCount);
     CHECK_XRCMD(OpenXRExtensions::sXrEnumerateDisplayRefreshRatesFB(session, displayRefreshRateCount, &displayRefreshRateCount, refreshRates.data()));
 
@@ -747,7 +750,7 @@ struct DeviceDelegateOpenXR::State {
       if (!OpenXRExtensions::IsExtensionSupported(XR_EXT_PERFORMANCE_SETTINGS_EXTENSION_NAME))
           return;
 
-      if (renderMode == device::RenderMode::StandAlone && minCPULevel == device::CPULevel::Normal) {
+      if (renderMode == device::RenderMode::StandAlone) {
           CHECK_XRCMD(OpenXRExtensions::sXrPerfSettingsSetPerformanceLevelEXT(session, XR_PERF_SETTINGS_DOMAIN_CPU_EXT, XR_PERF_SETTINGS_LEVEL_SUSTAINED_LOW_EXT));
           CHECK_XRCMD(OpenXRExtensions::sXrPerfSettingsSetPerformanceLevelEXT(session, XR_PERF_SETTINGS_DOMAIN_GPU_EXT, XR_PERF_SETTINGS_LEVEL_SUSTAINED_LOW_EXT));
       } else {
@@ -757,7 +760,7 @@ struct DeviceDelegateOpenXR::State {
   }
 
   void UpdateDisplayRefreshRate() {
-    if (!OpenXRExtensions::IsExtensionSupported(XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME))
+    if (!OpenXRExtensions::IsExtensionSupported(XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME) || refreshRates.empty())
       return;
 
     float suggestedRefreshRate = 0.0;
@@ -1024,12 +1027,6 @@ DeviceDelegateOpenXR::OnControllersReady(const ControllersReadyCallback& callbac
 }
 
 void
-DeviceDelegateOpenXR::SetCPULevel(const device::CPULevel aLevel) {
-  m.minCPULevel = aLevel;
-  m.UpdateClockLevels();
-};
-
-void
 DeviceDelegateOpenXR::ProcessEvents() {
   while (const XrEventDataBaseHeader* ev = m.PollEvent()) {
     switch (ev->type) {
@@ -1244,10 +1241,6 @@ DeviceDelegateOpenXR::StartFrame(const FramePrediction aPrediction) {
       offsets.z() = -0.02;
 #elif defined(HVR)
     offsets.y() = -m.firstPose->position.y;
-#elif defined(OCULUSVR)
-    offsets.x() = -0.025;
-    offsets.y() = -0.05;
-    offsets.z() = 0.05;
 #endif
     m.input->Update(frameState, m.localSpace, head, offsets, m.renderMode, m.pointerMode, m.handTrackingEnabled, *m.controller);
   }
@@ -1857,6 +1850,14 @@ DeviceDelegateOpenXR::Resume() {
   }
 
   m.vrReadyBeforePause = false;
+}
+
+unsigned
+DeviceDelegateOpenXR::MaxCompositionLayers() const {
+  CHECK(m.instance != XR_NULL_HANDLE && m.system != XR_NULL_SYSTEM_ID);
+  // Even if the runtime supports multiple layers, do not report them if the Android surface
+  // swapchain extension is not available, because we won't be able to create the swapchains
+  return m.layersEnabled ? m.systemProperties.graphicsProperties.maxLayerCount : 1;
 }
 
 } // namespace crow

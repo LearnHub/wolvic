@@ -371,10 +371,6 @@
          opens a dialog box that contains controller-related options: pointer color and scroll direction. -->
     <string name="settings_controller_options">控制器選項</string>
 
-    <!-- This string is displayed in the 'Settings' dialog window and, is used to label an,
-         On/Off switch that enables/disables the speech-data reporting. -->
-    <string name="settings_report_speech_data">報告語音數據</string>
-
     <!-- This string is used to label a button that, when pressed, loads a website
          that allows the user file an issue or problem they may have encountered while using the
          application or while visiting a site. -->
@@ -846,12 +842,7 @@
     <!-- This string is a label above the group of switches that indicates that the switches below
          relate to Wolvic data collection and use.
          '%1$s' Will be replaced at runtime with the app name. -->
-    <string name="security_options_speech_data_collection_title">%1$s 資料收集與使用</string>
-
-    <!-- This string labels an Allow/Don't Allow switch in the Privacy and Security settings dialog
-     and is used to enable or disable permission to collect speech data.
-     '%1$s' Will be replaced at runtime with the app name. -->
-    <string name="security_options_speech_data_collect">允許 %1$s 收集語音資料</string>
+    <string name="security_options_data_collection_title">%1$s 資料收集與使用</string>
 
     <!-- This string labels an Allow/Don't Allow switch in the Privacy and Security settings dialog
      and is used to enable or disable permission to collect telemetry data.
@@ -1777,23 +1768,6 @@
     <!-- This string is displayed as the message body of a dialog displayed when poor web page performance has been detected and the page has been unloaded to restore performance. -->
     <string name="performance_message">目前頁面影響效能，已經暫停運作。縮小視窗大小，可幫助改善效能不佳的頁面。</string>
 
-    <!-- This string is displayed in the title of the Voice Search samples collect dialog. That dialog is shown the first time
-         a user tries to use the voice search.
-         '%1$s' Will be replaced at runtime with the app name. -->
-    <string name="voice_samples_collect_data_dialog_title">要允許 %1$s 收集語音樣本進行研究嗎？</string>
-
-    <!-- This string is displayed in the description of the Voice Search samples collect dialog. That dialog is shown the first time
-         a user tries to use the voice search. -->
-    <string name="voice_samples_collect_dialog_description2"><![CDATA[為了改善語音識別與其他服務，我們需要收集語音樣本進行研究。將去除可識別出您身分的部分，再安全地儲存您的資料。您就算不允許收集資料，還是可以隨時使用語音搜尋功能。<a href="privacy">了解更多資訊</a>]]></string>
-
-    <!-- This string is displayed in the button of the Voice Search samples collect dialog.
-         When clicked the user opts in to the voice data collection. -->
-    <string name="voice_samples_collect_dialog_allow">允許</string>
-
-    <!-- This string is displayed in the button of the Voice Search samples collect dialog.
-         When clicked the user opts out of the voice data collection. -->
-    <string name="voice_samples_collect_dialog_do_not_allow">不允許</string>
-
     <!-- This string is displayed in the content language list in front of the system default language in between parenthesis -->
     <string name="language_default">預設</string>
 
@@ -2236,7 +2210,7 @@ the Select` button. When clicked it closes all the previously selected tabs -->
     <string name="web_apps_saved_notification">新增了網頁應用程式！</string>
     <string name="download_addon_install">安裝插件</string>
     <string name="privacy_dialog_disagree">關閉Wolvic</string>
-    <string name="voice_service_metkai">MeetKai</string>
+    <string name="voice_service_vosk">Vosk（離線）</string>
     <string name="web_apps_dialog_title_parameter">安裝 %1$s</string>
     <string name="deprecated_version_dialog_info_button">了解更多…</string>
     <string name="deprecated_version_dialog_store_button">安裝…</string>
@@ -2382,9 +2356,9 @@ the Select` button. When clicked it closes all the previously selected tabs -->
 \n
 \n\t• Google: https://policies.google.com/privacy
 \n\t• Facebook: https://www.facebook.com/about/privacy/update
-\n\t• MeetKai: https://meetkai.com/privacy
+\n\t• Vosk: https://alphacephei.com/vosk
 \n
-\n同樣，IGALIA 通知您，在使用瀏覽器的語音辨識選項時，Meetkai 將保留您語音的完全匿名語音轉錄，以改善他們提供的服務。您的聲音不會被保留，也不會以任何方式將轉錄內容與您的身分連結起來。有關 MeetKai 隱私權政策的更多信息，請訪問以下連結：https://meetkai.com/es/privacy。 Igalia 既沒有興趣將轉錄內容與任何使用者連結起來，也沒有興趣影響他們的隱私；因此，Igalia 要求其聲音地址中不得包含任何類型的個人或機密資訊。
+\n同樣，IGALIA 通知您，在使用瀏覽器的語音辨識選項時，Vosk 會在您的裝置上完全離線處理您的語音資料。不會有任何語音資料或轉錄內容傳輸到外部伺服器。所有處理都在本機執行，確保您的隱私受到完全保護。
 \n在任何情況下，IGALIA 保證利害關係人對其個人資料行使存取、更正、刪除、反對、限制處理和可攜性的權利。
 \n為此，IGALIA 制定了內部協議/程序來執行它們。
 \n有興趣的各方可以透過以下方式行使自己的權利：透過向 IGALIA 的實際地址發送請求：Calle Bugallal Marchesi, 22, 1o, 15008, A Coruña，參考編號：「資料保護」；或發送至以下電子郵件地址：info@igalia.com。

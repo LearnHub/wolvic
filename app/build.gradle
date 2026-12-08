@@ -6,6 +6,7 @@ plugins {
 
 apply plugin: 'com.android.application'
 apply from: "$project.rootDir/tools/gradle/versionCode.gradle"
+apply from: "$project.rootDir/tools/gradle/checkGeckoConfigFile.gradle"
 apply plugin: 'kotlin-android'
 
 // Apply AGConnect plugin only for Huawei builds
@@ -15,12 +16,9 @@ if (getGradle().getStartParameter().getTaskRequests().toString() =~ /[Hh]vr/
 }
 
 def getGitHash = { ->
-    def stdout = new ByteArrayOutputStream()
-    exec {
+    return providers.exec {
         commandLine 'git', 'rev-parse', '--short', 'HEAD'
-        standardOutput = stdout
-    }
-    return stdout.toString().trim()
+    }.standardOutput.asText.get().trim()
 }
 
 def shouldUseStaticVersionCode = { ->
@@ -70,20 +68,22 @@ def getHVRApiKey = { ->
     return ""
 }
 
-def getHVRMLSpeechServices = { ->
-    if (getHVRApiKey().isEmpty()) {
-        return "{ com.igalia.wolvic.speech.SpeechServices.MEETKAI }"
-    } else {
-        return "{ com.igalia.wolvic.speech.SpeechServices.MEETKAI, " +
-                " com.igalia.wolvic.speech.SpeechServices.HUAWEI_ASR }";
-    }
-}
-
-def getMKApiKey = { ->
-    if (gradle.hasProperty("userProperties.MK_API_KEY")) {
-        return gradle."userProperties.MK_API_KEY"
+// OpenTelemetry OTLP export target for release builds. Kept in the gitignored
+// user.properties so only the maintainer's release builds point at the server.
+def getOtelEndpoint = { ->
+    if (gradle.hasProperty("userProperties.otelEndpoint")) {
+        return gradle."userProperties.otelEndpoint"
     }
     return ""
+}
+
+def getHVRMLSpeechServices = { ->
+    if (getHVRApiKey().isEmpty()) {
+        return "{ com.igalia.wolvic.speech.SpeechServices.VOSK }"
+    } else {
+        return "{ com.igalia.wolvic.speech.SpeechServices.VOSK, " +
+                " com.igalia.wolvic.speech.SpeechServices.HUAWEI_ASR }";
+    }
 }
 
 def isChromiumAvailable = {
@@ -101,41 +101,42 @@ def isWebKitAvailable = {
 }
 
 // Version names for Gecko and Chromium releases.
-def GECKO_RELEASE_VERSION_NAME = '1.8.1'
-def CHROMIUM_RELEASE_VERSION_NAME = '1.2.6'
+def GECKO_VERSION_NAME = '1.11'
+// Avantis: our own ClassVR Browser version for the Chromium build (upstream main is 1.5)
+def CHROMIUM_VERSION_NAME = '1.2.6'
 
 android {
-    namespace 'com.igalia.wolvic'
-    compileSdkVersion 35
+    namespace = 'com.igalia.wolvic'
+    compileSdk = 36
     defaultConfig {
-        applicationId "com.avn.wolvic"
-        minSdkVersion 24
-        targetSdkVersion 34
-        versionCode generatedVersionCode
-        versionName "1.2.2.28-07-25.AVN"
+        applicationId = "com.avn.wolvic"
+        minSdk = 26
+        targetSdk = 34
+        versionCode = generatedVersionCode
+        versionName = GECKO_VERSION_NAME
         buildConfigField "String", "GIT_HASH", "\"${getGitHash()}\""
         buildConfigField "Boolean", "DISABLE_CRASH_RESTART", getCrashRestartDisabled()
         buildConfigField "String", "AMO_COLLECTION", "\"fxr\""
         buildConfigField "Boolean", "WEBVIEW_IN_PHONE_UI", "false"
         buildConfigField "Boolean", "CN_FIRST_RUN_IN_PHONE_UI", "false"
         buildConfigField "Boolean", "FXA_USE_CHINA_SERVER", "false"
-        buildConfigField "String[]", "SPEECH_SERVICES", "{ com.igalia.wolvic.speech.SpeechServices.MEETKAI }"
+        buildConfigField "String[]", "SPEECH_SERVICES", "{ com.igalia.wolvic.speech.SpeechServices.VOSK }"
         buildConfigField "Boolean", "SUPPORTS_SYSTEM_NOTIFICATIONS", "false"
         buildConfigField "Float", "DEFAULT_DENSITY", "2.0f"
         buildConfigField "Float", "DEFAULT_DENSITY", "2.0f"
         buildConfigField "Float", "DEFAULT_WINDOW_DISTANCE", "0.0f"
-        buildConfigField "Boolean", "ENABLE_PAGE_ZOOM", "false"
         buildConfigField "Boolean", "USE_SOUNDPOOL", "true"
         buildConfigField 'String', 'ANNOUNCEMENTS_ENDPOINT', '"https://igalia.github.io/wolvic/announcements.json"'
         buildConfigField 'String', 'EXPERIENCES_ENDPOINT', '"https://igalia.github.io/wolvic/experiences.json"'
         buildConfigField 'String', 'HEYVR_ENDPOINT', '"https://api.heyvr.io/v1/public/global/feed/featured?limit=50"'
+        buildConfigField 'String', 'OTEL_ENDPOINT', '""'
 
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resValue 'string', 'app_name', 'Wolvic'
         resValue 'string', 'HOMEPAGE_URL', "https://wolvic.com/start"
         externalNativeBuild {
             cmake {
-                cppFlags "-std=c++14 -fexceptions -frtti -Werror" +
+                cppFlags "-fexceptions -frtti -Werror" +
                          " -I" + file("src/main/cpp").absolutePath +
                          " -I" + file("src/main/cpp/vrb/include").absolutePath +
                          // CMake 3.10+ needs "-DANDROID" flag, since ANDROID
@@ -157,12 +158,20 @@ android {
         vectorDrawables.useSupportLibrary = true
     }
 
-    project.archivesBaseName = "Wolvic"
+    base {
+        archivesName = "Wolvic"
+    }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
-        coreLibraryDesugaringEnabled true
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+        coreLibraryDesugaringEnabled = true
+    }
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(21)
+        }
     }
 
     packagingOptions {
@@ -170,10 +179,15 @@ android {
             useLegacyPackaging = true
             pickFirsts += ['**/libxul.so']
         }
+        resources {
+            // OTel 1.62 pulls jspecify, which collides with opentelemetry-exporter-common
+            // on this OSGi metadata file (unused on Android).
+            excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF']
+        }
     }
 
     kotlinOptions {
-        jvmTarget = '1.8'
+        jvmTarget = '11'
     }
 
     signingConfigs {
@@ -191,23 +205,41 @@ android {
 
     buildTypes {
         release {
-            //minifyEnabled true
-            //shrinkResources true
+            // Avantis: shrinking kept OFF as on main-avn (upstream turned it back on); revisit separately
+            //minifyEnabled = true
+            //shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig getUseDebugSigningOnRelease() ? debug.signingConfig
+            signingConfig = getUseDebugSigningOnRelease() ? debug.signingConfig
                     : (project.hasProperty('avn.store.file') ? signingConfigs.avnRelease : release.signingConfig)
-            buildConfigField "String", "MK_API_KEY", "\"${getMKApiKey()}\""
+            buildConfigField 'String', 'OTEL_ENDPOINT', "\"${getOtelEndpoint()}\""
         }
         debug {
-            applicationIdSuffix getDevApplicationIdSuffix()
-            pseudoLocalesEnabled true
-            buildConfigField "String", "MK_API_KEY", "\"\""
+            applicationIdSuffix = getDevApplicationIdSuffix()
+            pseudoLocalesEnabled = true
         }
     }
 
     externalNativeBuild {
         cmake {
-            path "CMakeLists.txt"
+            path = file("CMakeLists.txt")
+        }
+    }
+
+    // Select the Glean from GeckoView.
+    // `service-sync-logins` requires Glean, which pulls in glean-native,
+    // but that's also provided by geckoview-omni, so now we need to select which one to use.
+    project.configurations.configureEach {
+        resolutionStrategy.capabilitiesResolution.withCapability("org.mozilla.telemetry:glean-native") {
+            def abi = getName().toLowerCase().contains('x64') ? 'x86_64' : 'arm64'
+            def toBeSelected = candidates.find { it.id instanceof ModuleComponentIdentifier && it.id.module.contains('geckoview') && it.id.module.contains(abi) }
+            // Local GeckoView substitution uses 'geckoview-default-omni' without abi suffix
+            if (toBeSelected == null) {
+                toBeSelected = candidates.find { it.id instanceof ModuleComponentIdentifier && it.id.module.contains('geckoview-default') }
+            }
+            if (toBeSelected != null) {
+                select(toBeSelected)
+            }
+            because 'use GeckoView Glean instead of standalone Glean'
         }
     }
 
@@ -215,12 +247,8 @@ android {
         // Use different version names for release builds for each backend.
         def backend = variant.productFlavors.get(2).name
         variant.outputs.each { output ->
-            if (variant.buildType.name == "release") {
-                if (backend == "gecko") {
-                    output.versionNameOverride = GECKO_RELEASE_VERSION_NAME
-                } else if (backend == "chromium") {
-                    output.versionNameOverride = CHROMIUM_RELEASE_VERSION_NAME
-                }
+            if (backend == "chromium") {
+                output.versionNameOverride = CHROMIUM_VERSION_NAME
             }
             if (shouldUseStaticVersionCode()) {
                 // Overrides any build created with a generated version code from now to 2115
@@ -235,8 +263,8 @@ android {
     productFlavors {
         // Supported platforms
         oculusvr {
-            dimension "platform"
-            targetSdkVersion 32
+            dimension = "platform"
+            targetSdk = 32
             buildConfigField "Boolean", "USE_SOUNDPOOL", "false"
             externalNativeBuild {
                 cmake {
@@ -248,7 +276,8 @@ android {
         }
 
         picoxr {
-            dimension "platform"
+            dimension = "platform"
+            minSdk = 29
             externalNativeBuild {
                 cmake {
                     cppFlags " -DPICOXR -DOPENXR -I" + file("src/openxr/cpp").absolutePath
@@ -258,7 +287,7 @@ android {
         }
 
         pfdmxr {
-            dimension "platform"
+            dimension = "platform"
             externalNativeBuild {
                 cmake {
                     cppFlags " -DPFDMXR -DOPENXR  -I" + file("src/openxr/cpp").absolutePath
@@ -268,7 +297,8 @@ android {
         }
 
         lynx {
-            dimension "platform"
+            dimension = "platform"
+            applicationIdSuffix = ".vanilla"
             externalNativeBuild {
                 cmake {
                     cppFlags " -DLYNX -DOPENXR -I" + file("src/openxr/cpp").absolutePath
@@ -278,8 +308,8 @@ android {
         }
 
         spaces {
-            dimension "platform"
-            targetSdkVersion 29
+            dimension = "platform"
+            targetSdk = 29
             externalNativeBuild {
                 cmake {
                     cppFlags " -DSPACES -DOPENXR -I" + file("src/openxr/cpp").absolutePath
@@ -290,8 +320,8 @@ android {
         }
 
         aosp {
-            dimension "platform"
-            targetSdkVersion 29
+            dimension = "platform"
+            targetSdk = 29
             externalNativeBuild {
                 cmake {
                     cppFlags " -DAOSP -DOPENXR -I" + file("src/openxr/cpp").absolutePath
@@ -302,7 +332,7 @@ android {
         }
 
         hvr {
-            dimension "platform"
+            dimension = "platform"
             externalNativeBuild {
                 cmake {
                     cppFlags " -DHVR -DOPENXR -I" + file("src/openxr/cpp").absolutePath
@@ -319,8 +349,8 @@ android {
         }
 
         noapi {
-            dimension "platform"
-            applicationIdSuffix ".noapi"
+            dimension = "platform"
+            applicationIdSuffix = ".noapi"
             resValue "string", "app_name", "Wolvic NoAPI"
             externalNativeBuild {
                 cmake {
@@ -331,11 +361,11 @@ android {
         }
 
         visionglass {
-            dimension "platform"
-            applicationId "com.igalia.wolvic"
-            applicationIdSuffix ".visionglass"
+            dimension = "platform"
+            applicationId = "com.igalia.wolvic"
+            applicationIdSuffix = ".visionglass"
             resValue "string", "app_name", "Wolvic Vision"
-            targetSdkVersion 33
+            targetSdk = 33
             externalNativeBuild {
                 cmake {
                     cppFlags " -DVISIONGLASS"
@@ -349,14 +379,14 @@ android {
 
         // Supported ABIs
         arm64 {
-            dimension "abi"
+            dimension = "abi"
             ndk {
                 abiFilters "arm64-v8a"
             }
         }
 
         x64 {
-            dimension "abi"
+            dimension = "abi"
             ndk {
                 abiFilters "x86_64"
             }
@@ -364,7 +394,7 @@ android {
 
         // Supported Backends
         gecko {
-            dimension "backend"
+            dimension = "backend"
             externalNativeBuild {
                 cmake {
                     cppFlags " -DGECKO"
@@ -375,7 +405,7 @@ android {
         }
 
         chromium {
-            dimension "backend"
+            dimension = "backend"
             resValue "string", "app_name", "Wolvic Chromium"
             externalNativeBuild {
                 cmake {
@@ -383,22 +413,21 @@ android {
                     arguments "-DCHROMIUM=ON"
                 }
             }
-            buildConfigField "Boolean", "ENABLE_PAGE_ZOOM", "true"
             buildConfigField 'String', 'PROPS_ENDPOINT', '"https://igalia.github.io/wolvic/props-chromium.json"'
         }
 
         webkit {
-            dimension "backend"
+            dimension = "backend"
         }
 
         // Stores flavor
         generic {
-            dimension "store"
+            dimension = "store"
         }
 
         metaStore {
-            dimension "store"
-            applicationIdSuffix ".metastore"
+            dimension = "store"
+            applicationIdSuffix = ".metastore"
             externalNativeBuild {
                 cmake {
                     cppFlags "-DSTORE_BUILD", "-DMETA_APP_ID=5917120145021341"
@@ -407,15 +436,15 @@ android {
         }
 
         mainlandChina {
-            applicationId "com.cn.igalia.wolvic"
-            dimension "store"
+            applicationId = "com.cn.igalia.wolvic"
+            dimension = "store"
             buildConfigField "Boolean", "FXA_USE_CHINA_SERVER", "true"
             buildConfigField "Boolean", "WEBVIEW_IN_PHONE_UI", "true"
             buildConfigField "Boolean", "CN_FIRST_RUN_IN_PHONE_UI", "true"
         }
 
         magicleap {
-            dimension "store"
+            dimension = "store"
         }
     }
 
@@ -557,6 +586,18 @@ android {
                    : "src/oculusvrArmRelease/AndroidManifest.xml"
            }
         }
+
+        // visionglass debug builds need to override src/debug/AndroidManifest.xml, which adds
+        // MAIN/LAUNCHER on VRBrowserActivity. On visionglass the launcher activity is
+        // FirstRunActivity, so the debug-added filter would let users skip the legal gate.
+        // Release builds with useDebugSigningOnRelease=true also pull in src/debug/AndroidManifest.xml
+        // (see the `release` source set above), so the same overlay is needed there.
+        if (name.startsWith('visionglass')) {
+            if (name.toLowerCase().contains('debug')
+                || (name.toLowerCase().contains('release') && getUseDebugSigningOnRelease())) {
+                manifest.srcFile "src/visionglassDebug/AndroidManifest.xml"
+            }
+        }
     }
 
     testOptions {
@@ -566,10 +607,10 @@ android {
 
     buildFeatures {
         flavorDimensions = [ "platform", "abi", "backend", "store" ]
-        viewBinding true
-        prefab true // enable prefab support for various SDK AAR
-        dataBinding true
-        buildConfig true
+        viewBinding = true
+        prefab = true // enable prefab support for various SDK AAR
+        dataBinding = true
+        buildConfig = true
     }
 
     lint {
@@ -628,9 +669,9 @@ dependencies {
     implementation libs.androidcomponents.concept.fetch
     implementation libs.androidcomponents.lib.fetch
     implementation libs.androidcomponents.lib.dataprotect
+    implementation libs.androidcomponents.lib.publicsuffixlist
     implementation libs.androidcomponents.support.images
-    implementation libs.androidcomponents.support.rustlog
-    implementation libs.androidcomponents.support.rusthttp
+    implementation libs.androidcomponents.support.appservices
     implementation libs.androidcomponents.support.webextensions
     implementation libs.androidcomponents.support.ktx
     implementation libs.androidcomponents.feature.accounts
@@ -654,8 +695,14 @@ dependencies {
     implementation libs.work.runtime
     implementation libs.work.runtime.ktx
 
-    // OpenXR standard loader
-    implementation libs.openxrloader
+    // OpenXR loader — 1.1.x for Meta (16KB-aligned), 1.0.x for all other platforms
+    oculusvrImplementation libs.openxrloader
+    picoxrImplementation libs.openxrloader10
+    pfdmxrImplementation libs.openxrloader10
+    lynxImplementation libs.openxrloader10
+    spacesImplementation libs.openxrloader10
+    aospImplementation libs.openxrloader10
+    hvrImplementation libs.openxrloader10
 
     // Testing
     androidTestImplementation libs.atsl.runner
@@ -667,11 +714,11 @@ dependencies {
     testImplementation libs.androidcomponents.support.test
     testImplementation libs.androidcomponents.support.test.appservices
     jnaForTest libs.jna
-    testImplementation files(configurations.jnaForTest.copyRecursive().files)
+    testImplementation files { configurations.jnaForTest.copyRecursive().files }
     testImplementation libs.work.testing
 
-    // MeetKai
-    implementation fileTree(dir: "${project.rootDir}/libs/meetkai/", include: ['*.aar'])
+    // Vosk
+    implementation libs.vosk
     implementation libs.okhttp
     implementation libs.zip4j
     implementation libs.apache.commonsmath3
@@ -705,7 +752,7 @@ dependencies {
     configurations.all {
          resolutionStrategy.capabilitiesResolution.withCapability('org.mozilla.geckoview:geckoview') {
             def abi = getName().toLowerCase().contains('x64') ? 'x86_64' : 'arm64'
-            def candidate = branch == "release" ? "geckoview-${abi}" : "geckoview-${branch}-${abi}"
+            def candidate = branch == "release" ? "geckoview-omni-${abi}" : "geckoview-${branch}-omni-${abi}"
             select(candidates.find { it.id.module.contains(candidate) })
         }
     }
@@ -714,6 +761,11 @@ dependencies {
     if (isChromiumAvailable()) {
         chromiumImplementation fileTree(dir: gradle."localProperties.chromium_aar", include: ['*.aar'])
         chromiumImplementation 'androidx.fragment:fragment:1.8.6'
+        // Needed so R8 can resolve androidx.window.extensions.core.util.function.Consumer,
+        // the platform-provided interface that Chromium's WindowLayoutInfoListener
+        // implements with a lambda. Without it R8 strips the lambda's accept(Object)
+        // and startup dies with AbstractMethodError. See app/proguard-rules.pro.
+        chromiumImplementation 'androidx.window.extensions.core:core:1.0.0'
     }
 
     // webkit
@@ -725,12 +777,26 @@ dependencies {
     implementation fileTree(dir: "${project.rootDir}/libs/openwnn/", include: ['*.aar'])
 
     // OpenTelemetry
+    implementation platform(libs.opentelemetry.android.bom)
+    implementation platform(libs.opentelemetry.bom)
+    // android-agent provides the SessionManager that fills in session.id. Its other transitive
+    // instrumentations are excluded so they are not auto-discovered (they add signals we don't want).
+    implementation(libs.opentelemetry.android.agent) {
+        ['fragment', 'network', 'slowrendering', 'startup', 'screen-orientation'].each {
+            exclude group: 'io.opentelemetry.android.instrumentation', module: it
+        }
+    }
+    implementation libs.opentelemetry.android.agent.api
+    implementation libs.opentelemetry.android.session
+    compileOnly libs.opentelemetry.android.services
     implementation libs.opentelemetry.android.core
+    implementation libs.opentelemetry.android.instrumentation.api
     implementation libs.opentelemetry.android.instrumentation.activity
     implementation libs.opentelemetry.android.instrumentation.anr
     implementation libs.opentelemetry.android.instrumentation.crash
     implementation libs.opentelemetry.android.instrumentation.sessions
     implementation libs.opentelemetry.exporter.logging
+    implementation libs.opentelemetry.exporter.otlp
     coreLibraryDesugaring libs.desugar.jdk.libs
 }
 
@@ -782,10 +848,10 @@ android.applicationVariants.configureEach { variant ->
             variant.buildConfigField "String[]", "SPEECH_SERVICES", "{ com.igalia.wolvic.speech.SpeechServices.HUAWEI_ASR }"
         } else if (platform.toLowerCase().startsWith('picoxr')) {
             variant.resValue 'string', 'HOMEPAGE_URL', '"https://wolvic.com/zh/start/pico.html"'
-            variant.buildConfigField "String[]", "SPEECH_SERVICES", "{ com.igalia.wolvic.speech.SpeechServices.MEETKAI }"
+            variant.buildConfigField "String[]", "SPEECH_SERVICES", "{ com.igalia.wolvic.speech.SpeechServices.VOSK }"
         }  else if (platform.toLowerCase().startsWith('pfdmxr')) {
             variant.resValue 'string', 'HOMEPAGE_URL', '"https://wolvic.com/zh/start/pfdm.html"'
-            variant.buildConfigField "String[]", "SPEECH_SERVICES", "{ com.igalia.wolvic.speech.SpeechServices.MEETKAI }"
+            variant.buildConfigField "String[]", "SPEECH_SERVICES", "{ com.igalia.wolvic.speech.SpeechServices.VOSK }"
         }
     }
 

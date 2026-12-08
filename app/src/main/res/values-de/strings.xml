@@ -371,10 +371,6 @@
          opens a dialog box that contains controller-related options: pointer color and scroll direction. -->
     <string name="settings_controller_options">Controller-Optionen</string>
 
-    <!-- This string is displayed in the 'Settings' dialog window and, is used to label an,
-         On/Off switch that enables/disables the speech-data reporting. -->
-    <string name="settings_report_speech_data">Sprachdaten melden</string>
-
     <!-- This string is used to label a button that, when pressed, loads a website
          that allows the user file an issue or problem they may have encountered while using the
          application or while visiting a site. -->
@@ -799,12 +795,7 @@
     <!-- This string is a label above the group of switches that indicates that the switches below
          relate to Wolvic data collection and use.
          '%1$s' Will be replaced at runtime with the app name. -->
-    <string name="security_options_speech_data_collection_title">Sammlung und Nutzung von Daten bei %1$s</string>
-
-    <!-- This string labels an Allow/Don't Allow switch in the Privacy and Security settings dialog
-     and is used to enable or disable permission to collect speech data.
-     '%1$s' Will be replaced at runtime with the app name. -->
-    <string name="security_options_speech_data_collect">%1$s das Sammeln von Sprachdaten erlauben</string>
+    <string name="security_options_data_collection_title">Sammlung und Nutzung von Daten bei %1$s</string>
 
     <!-- This string labels an Allow/Don't Allow switch in the Privacy and Security settings dialog
      and is used to enable or disable permission to collect telemetry data.
@@ -917,7 +908,10 @@
     <string name="video_mode_360">360</string>
 
     <!-- This string is displayed when selecting a video playback mode. -->
-    <string name="video_mode_360_stereo">360 Stereo</string>
+    <string name="video_mode_360_stereo">Stereo 360, oben nach unten</string>
+
+    <!-- This string is displayed when selecting a video playback mode. -->
+    <string name="video_mode_360_stereo_leftright">Stereo 360, links nach rechts</string>
 
     <!-- This string is displayed when selecting a video playback mode. -->
     <string name="video_mode_180">180</string>
@@ -1724,23 +1718,6 @@ um: <ul>%1$s</ul></p>]]></string>
     <!-- This string is displayed as the message body of a dialog displayed when poor web page performance has been detected and the page has been unloaded to restore performance. -->
     <string name="performance_message">Die aktuelle Webseite beeinträchtigt die Leistung und wurde angehalten. Durch Verringern der Fenstergröße kann eine Webseite mit geringer Leistung verbessert werden.</string>
 
-    <!-- This string is displayed in the title of the Voice Search samples collect dialog. That dialog is shown the first time
-         a user tries to use the voice search.
-         '%1$s' Will be replaced at runtime with the app name. -->
-    <string name="voice_samples_collect_data_dialog_title">%1$s erlauben, Sprachproben für die Forschung zu sammeln?</string>
-
-    <!-- This string is displayed in the description of the Voice Search samples collect dialog. That dialog is shown the first time
-         a user tries to use the voice search. -->
-    <string name="voice_samples_collect_dialog_description2"><![CDATA[Um unsere Spracherkennung und andere Dienste zu verbessern, müssen Stimmmuster für die Forschung gesammelt werden. Wir speichern Ihre Daten sicher und ohne identifizierende Informationen. Sie können die Sprachsuche auch dann verwenden, wenn Sie die Erfassung nicht zulassen. <a href="privacy">Weitere Informationen</a>]]></string>
-
-    <!-- This string is displayed in the button of the Voice Search samples collect dialog.
-         When clicked the user opts in to the voice data collection. -->
-    <string name="voice_samples_collect_dialog_allow">Erlauben</string>
-
-    <!-- This string is displayed in the button of the Voice Search samples collect dialog.
-         When clicked the user opts out of the voice data collection. -->
-    <string name="voice_samples_collect_dialog_do_not_allow">Nicht erlauben</string>
-
     <!-- This string is displayed in the content language list in front of the system default language in between parenthesis -->
     <string name="language_default">Standard</string>
 
@@ -2203,7 +2180,7 @@ the Select` button. When clicked it closes all the previously selected tabs -->
     <string name="web_apps_dialog_title_parameter">%1$s installieren</string>
     <string name="settings_language_portuguese">Portugiesisch</string>
     <string name="keyboardview_keycode_enter">Enter</string>
-    <string name="voice_service_metkai">MeetKai</string>
+    <string name="voice_service_vosk">Vosk (Offline)</string>
     <string name="rCN_first_launch_confirmation_agree">Zustimmen und Fortfahren</string>
     <string name="keyboardview_keycode_delete">Entfernen</string>
     <string name="privacy_dialog_disagree">Wolvic schließen</string>
@@ -2239,4 +2216,28 @@ the Select` button. When clicked it closes all the previously selected tabs -->
     <string name="new_tab">Neuer Tab</string>
     <string name="new_private_tab">Neuer privater Tab</string>
     <string name="close_tab">Tab schließen</string>
+    <string name="addons_list_content_description">Liste der Add-ons</string>
+    <string name="addons_permissions_list_content_description">Liste der Add-on-Berechtigungen</string>
+    <string name="autofill_dialog_use_login_list_content_description">Liste der gespeicherten Zugangsdaten zur Auswahl</string>
+    <string name="bookmarks_list_content_description">Liste der Lesezeichen</string>
+    <string name="custom_search_engine_item_delete_content_description">Benutzerdefinierte Suchmaschine löschen</string>
+    <string name="custom_search_engines_list_content_description">Liste der benutzerdefinierten Suchmaschinen</string>
+    <string name="downloads_list_content_description">Liste der heruntergeladenen Dateien</string>
+    <string name="history_list_content_description">Liste der besuchten Websites</string>
+    <string name="insecure_connection_content_description">Verbindung ist nicht sicher</string>
+    <string name="language_item_add_content_description">Zu den bevorzugten Sprachen hinzufügen</string>
+    <string name="language_item_added_content_description">Zu den bevorzugten Sprachen hinzugefügt</string>
+    <string name="language_item_move_down_content_description">Sprache nach unten verschieben</string>
+    <string name="language_item_move_up_content_description">Sprache nach oben verschieben</string>
+    <string name="language_item_remove_content_description">Aus den bevorzugten Sprachen entfernen</string>
+    <string name="language_options_available_languages_content_description">Liste der verfügbaren Sprachen</string>
+    <string name="language_options_preferred_languages_content_description">Liste der bevorzugten Sprachen</string>
+    <string name="new_tab_experiences_list_content_description">Liste der empfohlenen Erlebnisse</string>
+    <string name="new_tab_top_sites_list_content_description">Liste der meistbesuchten Websites</string>
+    <string name="notifications_list_content_description">Liste der Benachrichtigungen</string>
+    <string name="privacy_options_saved_logins_list_content_description">Liste der gespeicherten Zugangsdaten</string>
+    <string name="tabs_close_others">Andere Tabs schließen</string>
+    <string name="voice_download_failed">Fehler beim Herunterladen: %1$s</string>
+    <string name="voice_download_model">Spracherkennungsmodell wird heruntergeladen…</string>
+    <string name="voice_download_progress">Spracherkennungsmodell für %1$s wird heruntergeladen</string>
 </resources>

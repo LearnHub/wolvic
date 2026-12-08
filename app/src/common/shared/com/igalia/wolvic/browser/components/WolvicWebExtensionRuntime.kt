@@ -51,6 +51,11 @@ class WolvicWebExtensionRuntime(
     }
 
     /**
+     * Whether the current backend supports installing web extensions.
+     */
+    fun areExtensionsSupported(): Boolean = runtime.webExtensionController.areExtensionsSupported()
+
+    /**
      * See [Engine.installWebExtension].
      */
     override fun installWebExtension(
@@ -166,29 +171,37 @@ class WolvicWebExtensionRuntime(
                     webExtensionDelegate.onInstallPermissionRequest(
                         extension,
                         it.requiredPermissions,
-                        ) { allow -> if (allow) result.complete(WAllowOrDeny.ALLOW) else result.complete(
-                        WAllowOrDeny.DENY)
+                        it.requiredOrigins,
+                        it.requiredDataCollectionPermissions
+                    ) { response ->
+                        if (response.isPermissionsGranted) {
+                            result.complete(WAllowOrDeny.ALLOW)
+                        } else {
+                            result.complete(WAllowOrDeny.DENY)
+                        }
                     }
                 }
                 return result
             }
 
             override fun onUpdatePrompt(
-                    current: WebExtension,
-                    updated: WebExtension,
-                    newPermissions: Array<out String>,
-                    newOrigins: Array<out String>
-            ): WResult<WAllowOrDeny>? {
-                // NB: We don't have a user flow for handling updated origins so we ignore them for now.
+                extension: WebExtension,
+                newPermissions: Array<out String>,
+                newOrigins: Array<out String>,
+                newDataCollectionPermissions: Array<out String>
+            ): WResult<WAllowOrDeny> {
                 val result = WResult.create<WAllowOrDeny>()
+
                 webExtensionDelegate.onUpdatePermissionRequest(
-                        current,
-                        updated,
-                        newPermissions.toList()
-                ) {
-                    allow -> if (allow) result.complete(WAllowOrDeny.ALLOW) else result.complete(
-                    WAllowOrDeny.DENY)
+                    extension,
+                    newPermissions.toList(),
+                    newOrigins.toList(),
+                    newDataCollectionPermissions.toList()
+                ) { allow ->
+                    if (allow) result.complete(WAllowOrDeny.ALLOW)
+                    else result.complete(WAllowOrDeny.DENY)
                 }
+
                 return result
             }
         }

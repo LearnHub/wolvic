@@ -24,6 +24,7 @@ import com.igalia.wolvic.VRBrowserApplication;
 import com.igalia.wolvic.browser.api.WContentBlocking;
 import com.igalia.wolvic.browser.api.WSessionSettings;
 import com.igalia.wolvic.browser.engine.EngineProvider;
+import com.igalia.wolvic.search.CustomSearchEngine;
 import com.igalia.wolvic.speech.SpeechServices;
 import com.igalia.wolvic.telemetry.TelemetryService;
 import com.igalia.wolvic.ui.viewmodel.SettingsViewModel;
@@ -83,6 +84,13 @@ public class SettingsStore {
     public static final int WINDOW_SELECTION_METHOD_CLICK = 0;
     public static final int WINDOW_SELECTION_METHOD_HOVER = 1;
 
+    // Keep in sync with developer_options_pointer_scroll_direction_values array in option_values.xml
+    @IntDef(value = {SCROLL_DIRECTION_INVALID, SCROLL_DIRECTION_NATURAL, SCROLL_DIRECTION_REVERSED})
+    public @interface ScrollDirection {}
+    public static final int SCROLL_DIRECTION_INVALID = -1;
+    public static final int SCROLL_DIRECTION_NATURAL = 0;
+    public static final int SCROLL_DIRECTION_REVERSED = 1;
+
     private Context mContext;
     private SharedPreferences mPrefs;
     private SettingsViewModel mSettingsViewModel;
@@ -97,8 +105,6 @@ public class SettingsStore {
     public final static boolean DRM_PLAYBACK_DEFAULT = false;
     public final static int TRACKING_DEFAULT = WContentBlocking.EtpLevel.DEFAULT;
     public final static boolean NOTIFICATIONS_DEFAULT = true;
-    public final static boolean SPEECH_DATA_COLLECTION_DEFAULT = false;
-    public final static boolean SPEECH_DATA_COLLECTION_REVIEWED_DEFAULT = false;
     public final static float WINDOW_DISTANCE_DEFAULT = BuildConfig.DEFAULT_WINDOW_DISTANCE;
     public final static int UA_MODE_DEFAULT = WSessionSettings.USER_AGENT_MODE_VR;
     public final static int INPUT_MODE_DEFAULT = 1;
@@ -151,10 +157,9 @@ public class SettingsStore {
 
     public final static @WindowSelectionMethod int WINDOW_SELECTION_METHOD_DEFAULT = WINDOW_SELECTION_METHOD_HOVER;
     public final static int POINTER_COLOR_DEFAULT_DEFAULT = Color.parseColor("#FFFFFF");
-    public final static int SCROLL_DIRECTION_DEFAULT = 0;
     public final static String ENV_DEFAULT = "cyberpunk";
     public final static int MSAA_DEFAULT_LEVEL = 1;
-    public final static boolean AUDIO_ENABLED = BuildConfig.FLAVOR_backend == "chromium";
+    public final static boolean AUDIO_ENABLED = BuildConfig.FLAVOR_backend.equals("chromium");
     public final static boolean LATIN_AUTO_COMPLETE_ENABLED = false;
     public final static boolean WINDOW_MOVEMENT_DEFAULT = false;
     public final static @TabsLocation int TABS_LOCATION_DEFAULT = TABS_LOCATION_TRAY;
@@ -193,7 +198,7 @@ public class SettingsStore {
     public final static boolean CRASH_REPORTING_DEFAULT = false;
     public final static boolean TELEMETRY_DEFAULT = true;
 
-    private int mCachedScrollDirection = -1;
+    private @ScrollDirection int mCachedScrollDirection = SCROLL_DIRECTION_INVALID;
 
     private boolean mDisableLayers = false;
     public void setDisableLayers(final boolean aDisableLayers) {
@@ -255,6 +260,7 @@ public class SettingsStore {
                     null,
                     Request.Redirect.FOLLOW,
                     Request.CookiePolicy.INCLUDE,
+                    false,
                     false,
                     false
             );
@@ -669,9 +675,10 @@ public class SettingsStore {
         editor.apply();
     }
 
+    @ScrollDirection
     public int getScrollDirection() {
-        if (mCachedScrollDirection < 0) {
-            mCachedScrollDirection = mPrefs.getInt(mContext.getString(R.string.settings_key_scroll_direction), SCROLL_DIRECTION_DEFAULT);
+        if (mCachedScrollDirection == SCROLL_DIRECTION_INVALID) {
+            mCachedScrollDirection = mPrefs.getInt(mContext.getString(R.string.settings_key_scroll_direction), SCROLL_DIRECTION_NATURAL);
         }
         return mCachedScrollDirection;
     }
@@ -696,15 +703,6 @@ public class SettingsStore {
         SharedPreferences.Editor editor = mPrefs.edit();
         editor.putInt(mContext.getString(R.string.settings_key_msaa), level);
         editor.apply();
-    }
-
-    public boolean getLayersEnabled() {
-        if ((DeviceType.isOculusBuild() || DeviceType.isPicoXR())  || DeviceType.isPfdmXR() && !mDisableLayers) {
-            Log.i(LOGTAG, "Layers are enabled");
-            return true;
-        }
-        Log.i(LOGTAG, "Layers are not supported");
-        return false;
     }
 
     public int getTransparentBorderWidth() {
@@ -892,17 +890,6 @@ public class SettingsStore {
         editor.apply();
     }
 
-    public boolean isSpeechDataCollectionEnabled() {
-        return mPrefs.getBoolean(
-                mContext.getString(R.string.settings_key_speech_data_collection), SPEECH_DATA_COLLECTION_DEFAULT);
-    }
-
-    public void setSpeechDataCollectionEnabled(boolean isEnabled) {
-        SharedPreferences.Editor editor = mPrefs.edit();
-        editor.putBoolean(mContext.getString(R.string.settings_key_speech_data_collection), isEnabled);
-        editor.apply();
-    }
-
     public boolean isNotificationsEnabled() {
         return mPrefs.getBoolean(
                 mContext.getString(R.string.settings_key_notifications), NOTIFICATIONS_DEFAULT);
@@ -911,17 +898,6 @@ public class SettingsStore {
     public void setNotificationsEnabled(boolean isEnabled) {
         SharedPreferences.Editor editor = mPrefs.edit();
         editor.putBoolean(mContext.getString(R.string.settings_key_notifications), isEnabled);
-        editor.apply();
-    }
-
-    public boolean isSpeechDataCollectionReviewed() {
-        return mPrefs.getBoolean(
-                mContext.getString(R.string.settings_key_speech_data_collection_reviewed), SPEECH_DATA_COLLECTION_REVIEWED_DEFAULT);
-    }
-
-    public void setSpeechDataCollectionReviewed(boolean isEnabled) {
-        SharedPreferences.Editor editor = mPrefs.edit();
-        editor.putBoolean(mContext.getString(R.string.settings_key_speech_data_collection_reviewed), isEnabled);
         editor.apply();
     }
 
@@ -1093,6 +1069,50 @@ public class SettingsStore {
             editor.remove(mContext.getString(R.string.settings_key_search_engine_id));
         }
         editor.apply();
+    }
+
+    public List<CustomSearchEngine> getCustomSearchEngines() {
+        String json = mPrefs.getString(mContext.getString(R.string.settings_key_custom_search_engines), "[]");
+        try {
+            Gson gson = new Gson();
+            Type listType = new TypeToken<List<CustomSearchEngine>>(){}.getType();
+            List<CustomSearchEngine> engines = gson.fromJson(json, listType);
+            return engines != null ? engines : new ArrayList<>();
+        } catch (Exception e) {
+            Log.e(LOGTAG, "Error reading custom search engines", e);
+            return new ArrayList<>();
+        }
+    }
+
+    public void setCustomSearchEngines(List<CustomSearchEngine> engines) {
+        Gson gson = new Gson();
+        String json = gson.toJson(engines);
+        SharedPreferences.Editor editor = mPrefs.edit();
+        editor.putString(mContext.getString(R.string.settings_key_custom_search_engines), json);
+        editor.apply();
+    }
+
+    public void addCustomSearchEngine(CustomSearchEngine engine) {
+        List<CustomSearchEngine> engines = getCustomSearchEngines();
+        engines.add(engine);
+        setCustomSearchEngines(engines);
+    }
+
+    public void removeCustomSearchEngine(String engineId) {
+        List<CustomSearchEngine> engines = getCustomSearchEngines();
+        engines.removeIf(e -> e.getId().equals(engineId));
+        setCustomSearchEngines(engines);
+    }
+
+    public void updateCustomSearchEngine(CustomSearchEngine engine) {
+        List<CustomSearchEngine> engines = getCustomSearchEngines();
+        for (int i = 0; i < engines.size(); i++) {
+            if (engines.get(i).getId().equals(engine.getId())) {
+                engines.set(i, engine);
+                break;
+            }
+        }
+        setCustomSearchEngines(engines);
     }
 
     public void setWebGLOutOfProcess(boolean isEnabled) {

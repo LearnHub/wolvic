@@ -132,6 +132,78 @@
     <!-- This string labels the Reset button that restores the default search engine settings values. -->
     <string name="settings_privacy_choose_search_engine_reset">Reset Search Engine Settings</string>
 
+    <!-- This string is used as the title of the add custom search engine dialog. -->
+    <string name="add_search_engine_title">Add Search Engine</string>
+
+    <!-- This string is used as the title for the name input field in the add search engine dialog. -->
+    <string name="add_search_engine_name_title">Name</string>
+
+    <!-- This string is used as the hint for the name input field in the add search engine dialog. -->
+    <string name="add_search_engine_name_hint">Enter search engine name</string>
+
+    <!-- This string is used as the title for the search URL input field in the add search engine dialog. -->
+    <string name="add_search_engine_search_url_title">Search URL</string>
+
+    <!-- This string is used as the hint for the search URL input field in the add search engine dialog. -->
+    <string name="add_search_engine_search_url_hint">https://example.com/search?q={searchTerms}</string>
+
+    <!-- This string is used as the title for the suggest URL input field in the add search engine dialog. -->
+    <string name="add_search_engine_suggest_url_title">Suggestion URL (optional)</string>
+
+    <!-- This string is used as the hint for the suggest URL input field in the add search engine dialog. -->
+    <string name="add_search_engine_suggest_url_hint">https://example.com/suggest?q={searchTerms}</string>
+
+    <!-- This string is used for the save button in the add search engine dialog. -->
+    <string name="add_search_engine_save">Save</string>
+
+    <!-- This string is used for the cancel button in the add search engine dialog. -->
+    <string name="add_search_engine_cancel">Cancel</string>
+
+    <!-- This string is used as the title of the edit custom search engine dialog. -->
+    <string name="edit_search_engine_title">Edit Search Engine</string>
+
+    <!-- This string is used for the save button in the edit search engine dialog. -->
+    <string name="edit_search_engine_save">Update</string>
+
+    <!-- This string is shown when a custom search engine is deleted -->
+    <string name="search_engine_deleted">Search engine deleted</string>
+
+    <!-- This string is used as the title of the delete search engine confirmation dialog -->
+    <string name="delete_search_engine_dialog_title">Delete Search Engine</string>
+
+    <!-- This string is used as the text of the delete search engine confirmation dialog -->
+    <string name="delete_search_engine_dialog_text">Are you sure you want to delete the %1$s search engine?</string>
+
+    <!-- This string is used as the title of the custom search engines management view -->
+    <string name="custom_search_engines_title">Custom Search Engines</string>
+
+    <!-- This string is shown when there are no custom search engines -->
+    <string name="custom_search_engines_empty">No custom search engines. Use the Add Search Engine button to add one.</string>
+
+    <!-- This string is used for the button to manage custom search engines -->
+    <string name="custom_search_engines_manage">Custom Search Engines</string>
+
+    <!-- This string is the header for the list of custom search engines -->
+    <string name="custom_search_engines_list_header">Custom Search Engines</string>
+
+    <!-- Accessibility content description for the list of user-defined search engines in the
+         'Custom Search Engines' settings panel. -->
+    <string name="custom_search_engines_list_content_description">List of custom search engines</string>
+
+    <!-- Accessibility content description for the icon at the end of each row of the custom
+         search engines list. Activating it deletes that custom search engine. -->
+    <string name="custom_search_engine_item_delete_content_description">Delete custom search engine</string>
+
+    <!-- Validation error messages for custom search engines -->
+    <string name="search_engine_error_url_required">URL is required</string>
+    <string name="search_engine_error_url_placeholder">URL must contain %s or {searchTerms} placeholder</string>
+    <string name="search_engine_error_url_scheme">URL must have a scheme (http:// or https://)</string>
+    <string name="search_engine_error_url_scheme_unsupported">Only http and https URLs are allowed</string>
+    <string name="search_engine_error_url_host">URL must have a valid host</string>
+    <string name="search_engine_error_url_private">Private/localhost URLs are not allowed for security reasons</string>
+    <string name="search_engine_error_name_required">Name is required</string>
+    <string name="search_engine_error_name_too_long">Name must be 50 characters or less</string>
+
     <!-- This string is used as the title of the pop-ups dialog used to remove sites from the currently
          allowed pop-up sites. -->
     <string name="settings_privacy_policy_popups_title_v1">Exceptions for Pop-Ups</string>
@@ -275,6 +347,31 @@
          'Preferred Language for Displaying Websites' dialog window (accessible from the browser's Settings dialog window).
          Below this string appears a list of locales for the user to choose as their preferred languages for web content. -->
     <string name="settings_language_choose_language_content_description">Web pages are sometimes offered in more than one language. Choose the languages you want to display in order of preference to the left side.</string>
+
+    <!-- Accessibility content description for the icon shown next to a language in the available
+         languages list of the 'Preferred Website Languages' dialog. Activating it adds the
+         language to the preferred languages list. -->
+    <string name="language_item_add_content_description">Add to preferred languages</string>
+
+    <!-- Accessibility content description for the check icon shown next to a language in the
+         available languages list of the 'Preferred Website Languages' dialog when the language
+         is already in the preferred languages list. -->
+    <string name="language_item_added_content_description">Added to preferred languages</string>
+
+    <!-- Accessibility content description for the icon shown next to a language in the preferred
+         languages list of the 'Preferred Website Languages' dialog. Activating it removes the
+         language from the preferred languages list. -->
+    <string name="language_item_remove_content_description">Remove from preferred languages</string>
+
+    <!-- Accessibility content description for the icon shown next to a language in the preferred
+         languages list of the 'Preferred Website Languages' dialog. Activating it moves the
+         language up in the order of preference. -->
+    <string name="language_item_move_up_content_description">Move language up</string>
+
+    <!-- Accessibility content description for the icon shown next to a language in the preferred
+         languages list of the 'Preferred Website Languages' dialog. Activating it moves the
+         language down in the order of preference. -->
+    <string name="language_item_move_down_content_description">Move language down</string>
 
     <!-- This string is used to label a radio button in the 'Settings' Voice Search and the Display Language dialogs that, when pressed,
     changes the app and the language of the speech-recognition-based search to 'English (US)'.
@@ -426,10 +523,6 @@
     <!-- This string is used to label a button in the 'Settings' dialog window that, when pressed,
          opens a dialog box that contains controller-related options: pointer color and scroll direction. -->
     <string name="settings_controller_options">Controller Options</string>
-
-    <!-- This string is displayed in the 'Settings' dialog window and, is used to label an,
-         On/Off switch that enables/disables the speech-data reporting. -->
-    <string name="settings_report_speech_data">Report Speech Data</string>
 
     <!-- This string is used to label a button that, when pressed, loads a website
          that allows the user file an issue or problem they may have encountered while using the
@@ -941,12 +1034,7 @@
     <!-- This string is a label above the group of switches that indicates that the switches below
          relate to Wolvic data collection and use.
          '%1$s' Will be replaced at runtime with the app name. -->
-    <string name="security_options_speech_data_collection_title">%1$s Data Collection and Use</string>
-
-    <!-- This string labels an Allow/Don't Allow switch in the Privacy and Security settings dialog
-     and is used to enable or disable permission to collect speech data.
-     '%1$s' Will be replaced at runtime with the app name. -->
-    <string name="security_options_speech_data_collect">Allow %1$s to collect speech data</string>
+    <string name="security_options_data_collection_title">%1$s Data Collection and Use</string>
 
     <!-- This string labels an Allow/Don't Allow switch in the Privacy and Security settings dialog
      and is used to enable or disable permission to collect telemetry data.
@@ -1011,6 +1099,11 @@
     <!-- This string is displayed in the button at the bottom of the Voice Search dialog. When clicked the Voice search dialog is closed. -->
     <string name="voice_search_close">Close</string>
 
+    <!-- Strings for Vosk offline voice recognition -->
+    <string name="voice_download_model">Downloading voice model…</string>
+    <string name="voice_download_progress">Downloading %1$s model</string>
+    <string name="voice_download_failed">Download failed: %1$s</string>
+
     <!-- This string is displayed in the URL bar when it is empty. It informs the user that they
          may use the URL bar to search the Web or enter a Web address. -->
     <string name="search_placeholder">Search the Web or enter address</string>
@@ -1019,9 +1112,15 @@
          This appears in such contexts as dialog boxes, `<select>` menus, etc. -->
     <string name="cancel_button">Cancel</string>
 
+    <!-- This string labels a button that is used to close a dialog or view. -->
+    <string name="close_button">Close</string>
+
     <!-- This string labels a button that is used to approve an action.
          This appears in such contexts as dialog boxes, `<select>` menus, etc. -->
     <string name="ok_button">OK</string>
+
+    <!-- This string labels a button that is used to delete an item. -->
+    <string name="delete_button">Delete</string>
 
     <!-- This string labels a button that is used to upload a file.
          This appears in such contexts as dialog boxes, `<select>` menus, etc. -->
@@ -1081,7 +1180,10 @@
     <string name="video_mode_360">360</string>
 
     <!-- This string is displayed when selecting a video playback mode. -->
-    <string name="video_mode_360_stereo">360 Stereo</string>
+    <string name="video_mode_360_stereo">Stereo 360 Top to Bottom</string>
+
+    <!-- This string is displayed when selecting a video playback mode. -->
+    <string name="video_mode_360_stereo_leftright">Stereo 360 Left to Right</string>
 
     <!-- This string is displayed when selecting a video playback mode. -->
     <string name="video_mode_180">180</string>
@@ -1139,6 +1241,10 @@
 
     <!-- This string is displayed in the middle of the Bookmarks List while the bookmarks are being loaded. -->
     <string name="bookmarks_loading">Loading Bookmarks</string>
+
+    <!-- Accessibility content description for the list of bookmarked websites shown in the
+         'Bookmarks' panel of the library. -->
+    <string name="bookmarks_list_content_description">List of bookmarks</string>
 
     <!-- This string is displayed as the title of the folder containing mobile bookmarks (after they're synced). -->
     <string name="bookmarks_mobile_folder_title">Mobile Bookmarks</string>
@@ -1213,6 +1319,10 @@
     <!-- This string is displayed in the middle of the history list while the history is being loaded. -->
     <string name="history_loading">Loading History</string>
 
+    <!-- Accessibility content description for the list of previously visited websites shown in
+         the 'History' panel of the library. -->
+    <string name="history_list_content_description">List of visited websites</string>
+
     <!-- This string is displayed as the section title in the history list for history entries that happened today. -->
     <string name="history_section_today">Today</string>
 
@@ -1240,6 +1350,10 @@
 
     <!-- This string is displayed in the middle of the downloads list while the downloads is being loaded. -->
     <string name="downloads_loading">Loading Downloads</string>
+
+    <!-- Accessibility content description for the list of downloaded files shown in the
+         'Downloads' panel of the library. -->
+    <string name="downloads_list_content_description">List of downloaded files</string>
 
     <!-- This string is displayed in the "Delete All" button in the downloads list.
          When pressed the all the downloads in the list are deleted both from the list and the disk. -->
@@ -1284,6 +1398,9 @@
 
     <!-- This string is displayed in the middle of the addons list while the addons is being loaded. -->
     <string name="addons_loading">Loading Add-ons</string>
+
+    <!-- Accessibility content description for the list of add-ons shown in the 'Add-ons' panel. -->
+    <string name="addons_list_content_description">List of add-ons</string>
 
     <!-- This string is displayed under the addons title in the addons list. -->
     <string name="addons_description">Add-ons Description</string>
@@ -1407,6 +1524,10 @@
     <!-- This string is displayed at the bottom of the addon permissions list view. When clicked it will open a new tab with the addons permissions SUMO page -->
     <string name="addons_permissions_learn_more">Learn more about permissions</string>
 
+    <!-- Accessibility content description for the list of permissions required by an add-on,
+         shown in the add-on permissions view. -->
+    <string name="addons_permissions_list_content_description">List of add-on permissions</string>
+
     <!-- This string is displayed is the "Sync" button in the history panel. When pressed the
          history is synced with the Mozilla account. -->
     <string name="fxa_sync">Sync</string>
@@ -1491,6 +1612,10 @@
     <!-- This string is displayed in the System Notifications List while it is being loaded. -->
     <string name="notifications_loading">Loading Notifications</string>
 
+    <!-- Accessibility content description for the list of system notifications shown in the
+         'Notifications' panel. -->
+    <string name="notifications_list_content_description">List of notifications</string>
+
     <!-- This string is displayed as the title of the Web Apps List, which contains
          the Web Apps saved by the user. -->
     <string name="web_apps_title">Web Apps</string>
@@ -1550,6 +1675,10 @@
 
     <!-- This string is displayed on top of the saved logins list in the Saved Logins panel. -->
     <string name="privacy_options_saved_logins_list_header">Saved logins:</string>
+
+    <!-- Accessibility content description for the list of saved logins in the 'Saved Logins'
+         settings panel. -->
+    <string name="privacy_options_saved_logins_list_content_description">List of saved logins</string>
 
     <!-- This string is displayed in the first line of a text that's displayed in the middle of the saved logins panel instead of the logins list
          when there are saved logins. -->
@@ -1620,6 +1749,14 @@
 
     <!-- This string labels the description in the Content Language header for available languages list. -->
     <string name="language_options_available_languages">Available Languages</string>
+
+    <!-- Accessibility content description for the list of preferred website content languages
+         in the 'Preferred Website Languages' dialog. -->
+    <string name="language_options_preferred_languages_content_description">List of preferred languages</string>
+
+    <!-- Accessibility content description for the list of available website content languages
+         in the 'Preferred Website Languages' dialog. -->
+    <string name="language_options_available_languages_content_description">List of available languages</string>
 
     <!-- This string is for the table column name (in the browser's 'Bookmarks' list) for the 'Name' of the bookmarked website. -->
     <string name="col_name">Name</string>
@@ -1727,6 +1864,11 @@
 
     <!-- This string appears in the WebXR interstitial. -->
     <string name="webxr_interstitial_how_to_continue_1">Press any other button to continue</string>
+
+    <!-- Accessibility content description for the warning icon shown in the browser's navigation
+         bar and title bar. The icon is only displayed when the connection to the current site is
+         not secure. -->
+    <string name="insecure_connection_content_description">Connection is not secure</string>
 
     <!-- This string is for the tooltip that appears upon hovering the 'Tracking' button in the
      browser's navigation bar. The button it labels, when pressed, Shows the Tracking dialog. -->
@@ -1953,23 +2095,6 @@
     <!-- This string is displayed as the message body of a dialog displayed when poor web page performance has been detected and the page has been unloaded to restore performance. -->
     <string name="performance_message">Try reducing the window size to improve performance. Unblocking this page may crash your app.</string>
 
-    <!-- This string is displayed in the title of the Voice Search samples collect dialog. That dialog is shown the first time
-         a user tries to use the voice search.
-         '%1$s' Will be replaced at runtime with the app name. -->
-    <string name="voice_samples_collect_data_dialog_title">Allow %1$s to Collect Voice Samples for Research?</string>
-
-    <!-- This string is displayed in the description of the Voice Search samples collect dialog. That dialog is shown the first time
-         a user tries to use the voice search. -->
-    <string name="voice_samples_collect_dialog_description2"><![CDATA[In order to improve our voice recognition and other services, we need to collect voice samples for research. We store your data securely and without identifying information. You’ll always be able to use voice search, even if you don’t allow collection. <a href="">Learn More</a>]]></string>
-
-    <!-- This string is displayed in the button of the Voice Search samples collect dialog.
-         When clicked the user opts in to the voice data collection. -->
-    <string name="voice_samples_collect_dialog_allow">Allow</string>
-
-    <!-- This string is displayed in the button of the Voice Search samples collect dialog.
-         When clicked the user opts out of the voice data collection. -->
-    <string name="voice_samples_collect_dialog_do_not_allow">Don’t Allow</string>
-
     <!-- This string is displayed in the content language list in front of the system default language in between parenthesis -->
     <string name="language_default">Default</string>
 
@@ -2037,6 +2162,10 @@ the Select` button. When clicked it closes all the previously selected tabs -->
     <!-- This string is displayed in a button on the header of the tabs dialog, after selection mode is enabled with
 the Select` button. When clicked it bookmarks all the previously selected tabs -->
     <string name="tabs_bookmark_selected">Bookmark tabs</string>
+
+    <!-- This string is displayed in a button on the header of the tabs dialog.
+     When clicked it closes the tabs that are not currently displayed in any window -->
+    <string name="tabs_close_others">Close other tabs</string>
 
     <!-- This string is displayed in a button on the header of the tabs dialog.
      When clicked it closes all the available tabs -->
@@ -2360,6 +2489,18 @@ the Select` button. When clicked it bookmarks all the previously selected tabs -
     <!-- This string is displayed in the body of the error dialog shown when downloaded addon installation is blocked. -->
     <string name="download_addon_install_blocked_permissions_body">Allow storage permissions in Privacy Options to proceed.</string>
 
+    <!-- This string is displayed in the title of the dialog shown when a local addon was successfully installed. -->
+    <string name="download_addon_install_success">Addon installed</string>
+
+    <!-- This string is displayed in the body of the dialog shown when a local addon was successfully installed. The placeholder is the addon file name. -->
+    <string name="download_addon_install_success_body">%1$s was installed successfully.</string>
+
+    <!-- This string is displayed in the title of the error dialog shown when a local addon could not be installed. -->
+    <string name="download_addon_install_failed">Addon installation failed</string>
+
+    <!-- This string is displayed in the body of the error dialog shown when a local addon could not be installed. The placeholder is the addon file name. -->
+    <string name="download_addon_install_failed_body">%1$s could not be installed. The file may be invalid or corrupted.</string>
+
     <!-- This string is shown in the body of the error dialog displayed when the user is trying to download an environment in the external storage
     but hasn't granted the permission. -->
     <string name="environment_download_permission_error_body">Permission to write the external storage is required to download the environment.</string>
@@ -2392,6 +2533,10 @@ the Select` button. When clicked it bookmarks all the previously selected tabs -
 
     <!-- This string is shown in the "settings" button of the select login dialog. When pressed the saved logins settings panel would be displayed.-->
     <string name="autofill_dialog_use_login_settings_button">Settings…</string>
+
+    <!-- Accessibility content description for the list of saved logins shown in the dialog that
+         lets the user pick a login to fill in. -->
+    <string name="autofill_dialog_use_login_list_content_description">List of saved logins to choose from</string>
 
     <!-- This string is shown in the saved logins list items for autogenerated logins.-->
     <string name="autofill_item_autogenerated">Autogenerated</string>
@@ -2541,8 +2686,8 @@ the Select` button. When clicked it bookmarks all the previously selected tabs -
         \n\nWe remind you again that the Third Party platforms that you access or use with this application could collect this or other identifying data about you, either filling them in voluntarily or involuntarily and/or consciously or unconsciously, possibly outside the scope of European data protection legislation. Therefore, we recommend that you inform yourself and pay special attention to the legal terms of said Third Parties, such as, for example, the following:
         \n\n\t\u2022 Google: https://policies.google.com/privacy
         \n\t\u2022 Facebook: https://www.facebook.com/about/privacy/update
-        \n\t\u2022 MeetKai: https://meetkai.com/privacy
-        \n\nLikewise, IGALIA informs you that while using the voice recognition option of the browser, Meetkai will keep totally anonymized voice transcriptions of your voice with the purposes of improving the service provided by them. Your voice will not be kept or will be any way to connect the transcriptions with your identity. More information about MeetKai privacy policy in the following link: https://meetkai.com/es/privacy. Igalia neither has any interest in linking transcriptions with any user nor in affecting their privacy; consequently, Igalia requests that no personal or confidential information of any kind is included in their sound voice addresses.
+        \n\t\u2022 Vosk: https://alphacephei.com/vosk
+        \n\nLikewise, IGALIA informs you that while using the voice recognition option of the browser, Vosk processes your voice data completely offline on your device. No voice data or transcriptions are transmitted to external servers. All processing happens locally, ensuring your privacy is fully protected.
         \nIn any case, IGALIA guarantees to the interested parties the exercise of the rights of access, rectification, deletion, opposition, limitation of treatment, and portability, regarding their personal data.
         \nFor such purposes, IGALIA has established an internal protocol/procedure to carry them out.
         \nInterested parties can exercise their rights are as follows: by sending a request to IGALIA’s physical address: Calle Bugallal Marchesi, 22, 1o, 15008, A Coruña, Reference: “Data Protection”; or, to the following email address: info@igalia.com.
@@ -2563,8 +2708,8 @@ the Select` button. When clicked it bookmarks all the previously selected tabs -
     </string>
 
     <!-- Display names for the supported voice recognition services -->
-    <string name="voice_service_metkai">MeetKai</string>
-    <string name="voice_service_huawei_asr">Huawei Automatic Speech Recognition</string>
+    <string name="voice_service_vosk">Vosk (Offline)</string>
+    <string name="voice_service_huawei_asr">Huawei</string>
 
     <!-- This string labels a checkbox in the permissions dialog. When checked, the user will no longer
      be prompted for that specific permission in that same web page. -->
@@ -2614,5 +2759,16 @@ the Select` button. When clicked it bookmarks all the previously selected tabs -
     <string name="controller_options_click_to_select">Click</string>
     <string name="controller_options_hover_to_select">Hover</string>
     <string name="announcements_title">Announcements</string>
+
+    <!-- Accessibility content description for the list of the user's most visited websites,
+         shown in the new tab view. -->
+    <string name="new_tab_top_sites_list_content_description">List of most visited sites</string>
+
+    <!-- Accessibility content description for the list of featured immersive experiences,
+         shown in the new tab view. -->
+    <string name="new_tab_experiences_list_content_description">List of featured experiences</string>
+
+    <!-- Shown in the controller options view when disabling the hand tracking switch -->
+    <string name="disable_hand_tracking_dialog_body">Hand tracking is disabled temporarily. It will be automatically re-enabled on next launch. This option is not persistent on purpose to avoid issues when controllers are unavailable.</string>
 
 </resources>

@@ -18,8 +18,6 @@ const char* const kHandleMotionEventName = "handleMotionEvent";
 const char* const kHandleMotionEventSignature = "(IIZZFF)V";
 const char* const kHandleScrollEventName = "handleScrollEvent";
 const char* const kHandleScrollEventSignature = "(IIFF)V";
-const char* const kHandleAudioPoseName = "handleAudioPose";
-const char* const kHandleAudioPoseSignature = "(FFFFFFF)V";
 const char* const kHandleGestureName = "handleGesture";
 const char* const kHandleGestureSignature = "(I)V";
 const char* const kHandleResizeName = "handleResize";
@@ -54,8 +52,6 @@ const char* const kGetActiveEnvironment = "getActiveEnvironment";
 const char* const kGetActiveEnvironmentSignature = "()Ljava/lang/String;";
 const char* const kGetPointerColor = "getPointerColor";
 const char* const kGetPointerColorSignature = "()I";
-const char* const kAreLayersEnabled = "areLayersEnabled";
-const char* const kAreLayersEnabledSignature = "()Z";
 const char* const kSetDeviceType = "setDeviceType";
 const char* const kSetDeviceTypeSignature = "(I)V";
 const char* const kHaltActivity = "haltActivity";
@@ -78,8 +74,10 @@ const char* const kSetHandTrackingSupported = "setHandTrackingSupported";
 const char* const kSetHandTrackingSupportedSignature = "(Z)V";
 const char* const kOnControllersAvailable = "onControllersAvailable";
 const char* const kOnControllersAvailableSignature = "()V";
-const char* const kChangeWindowDistance = "changeWindowDistance";
-const char* const kChangeWindowDistanceSignature = "(F)V";
+const char* const kMoveWindowDistance = "moveWindowDistance";
+const char* const kMoveWindowDistanceSignature = "(F)V";
+const char* const kOnMaxCompositionLayersAvailableName = "onMaxCompositionLayersAvailable";
+const char* const kOnMaxCompositionLayersAvailableSignature = "(I)V";
 
 JNIEnv* sEnv = nullptr;
 jclass sBrowserClass = nullptr;
@@ -88,7 +86,6 @@ jmethodID sDispatchCreateWidget = nullptr;
 jmethodID sDispatchCreateWidgetLayer = nullptr;
 jmethodID sHandleMotionEvent = nullptr;
 jmethodID sHandleScrollEvent = nullptr;
-jmethodID sHandleAudioPose = nullptr;
 jmethodID sHandleGesture = nullptr;
 jmethodID sHandleResize = nullptr;
 jmethodID sHandleMoveEnd = nullptr;
@@ -106,7 +103,6 @@ jmethodID sCheckTogglePassthrough = nullptr;
 jmethodID sResetWindowsPosition = nullptr;
 jmethodID sGetActiveEnvironment = nullptr;
 jmethodID sGetPointerColor = nullptr;
-jmethodID sAreLayersEnabled = nullptr;
 jmethodID sSetDeviceType = nullptr;
 jmethodID sHaltActivity = nullptr;
 jmethodID sHandlePoorPerformance = nullptr;
@@ -118,7 +114,8 @@ jmethodID sOnAppFocusChanged = nullptr;
 jmethodID sSetEyeTrackingSupported = nullptr;
 jmethodID sSetHandTrackingSupported = nullptr;
 jmethodID sOnControllersAvailable = nullptr;
-jmethodID sChangeWindowDistance = nullptr;
+jmethodID sMoveWindowDistance = nullptr;
+jmethodID sOnMaxCompositionLayersAvailable = nullptr;
 
 } // namespace
 
@@ -143,7 +140,6 @@ VRBrowser::InitializeJava(JNIEnv* aEnv, jobject aActivity) {
   sDispatchCreateWidgetLayer = FindJNIMethodID(sEnv, sBrowserClass, kDispatchCreateWidgetLayerName, kDispatchCreateWidgetLayerSignature);
   sHandleMotionEvent = FindJNIMethodID(sEnv, sBrowserClass, kHandleMotionEventName, kHandleMotionEventSignature);
   sHandleScrollEvent = FindJNIMethodID(sEnv, sBrowserClass, kHandleScrollEventName, kHandleScrollEventSignature);
-  sHandleAudioPose = FindJNIMethodID(sEnv, sBrowserClass, kHandleAudioPoseName, kHandleAudioPoseSignature);
   sHandleGesture = FindJNIMethodID(sEnv, sBrowserClass, kHandleGestureName, kHandleGestureSignature);
   sHandleResize = FindJNIMethodID(sEnv, sBrowserClass, kHandleResizeName, kHandleResizeSignature);
   sHandleMoveEnd = FindJNIMethodID(sEnv, sBrowserClass, kHandleMoveEndName, kHandleMoveEndSignature);
@@ -161,7 +157,6 @@ VRBrowser::InitializeJava(JNIEnv* aEnv, jobject aActivity) {
   sResetWindowsPosition = FindJNIMethodID(sEnv, sBrowserClass, kResetWindowsPosition, kResetWindowsPositionSignature);
   sGetActiveEnvironment = FindJNIMethodID(sEnv, sBrowserClass, kGetActiveEnvironment, kGetActiveEnvironmentSignature);
   sGetPointerColor = FindJNIMethodID(sEnv, sBrowserClass, kGetPointerColor, kGetPointerColorSignature);
-  sAreLayersEnabled = FindJNIMethodID(sEnv, sBrowserClass, kAreLayersEnabled, kAreLayersEnabledSignature);
   sSetDeviceType = FindJNIMethodID(sEnv, sBrowserClass, kSetDeviceType, kSetDeviceTypeSignature);
   sHaltActivity = FindJNIMethodID(sEnv, sBrowserClass, kHaltActivity, kHaltActivitySignature);
   sHandlePoorPerformance = FindJNIMethodID(sEnv, sBrowserClass, kHandlePoorPerformance, kHandlePoorPerformanceSignature);
@@ -173,7 +168,8 @@ VRBrowser::InitializeJava(JNIEnv* aEnv, jobject aActivity) {
   sSetEyeTrackingSupported = FindJNIMethodID(sEnv, sBrowserClass, kSetEyeTrackingSupported, kSetEyeTrackingSupportedSignature);
   sSetHandTrackingSupported = FindJNIMethodID(sEnv, sBrowserClass, kSetHandTrackingSupported, kSetHandTrackingSupportedSignature);
   sOnControllersAvailable = FindJNIMethodID(sEnv, sBrowserClass, kOnControllersAvailable, kOnControllersAvailableSignature);
-  sChangeWindowDistance = FindJNIMethodID(sEnv, sBrowserClass, kChangeWindowDistance, kChangeWindowDistanceSignature);
+  sMoveWindowDistance = FindJNIMethodID(sEnv, sBrowserClass, kMoveWindowDistance, kMoveWindowDistanceSignature);
+  sOnMaxCompositionLayersAvailable = FindJNIMethodID(sEnv, sBrowserClass, kOnMaxCompositionLayersAvailableName, kOnMaxCompositionLayersAvailableSignature);
 }
 
 JNIEnv * VRBrowser::Env()
@@ -197,7 +193,6 @@ VRBrowser::ShutdownJava() {
   sDispatchCreateWidgetLayer = nullptr;
   sHandleMotionEvent = nullptr;
   sHandleScrollEvent = nullptr;
-  sHandleAudioPose = nullptr;
   sHandleGesture = nullptr;
   sHandleResize = nullptr;
   sHandleMoveEnd = nullptr;
@@ -216,14 +211,14 @@ VRBrowser::ShutdownJava() {
   sResetWindowsPosition = nullptr;
   sGetActiveEnvironment = nullptr;
   sGetPointerColor = nullptr;
-  sAreLayersEnabled = nullptr;
   sSetDeviceType = nullptr;
   sHaltActivity = nullptr;
   sOnAppLink = nullptr;
   sDisableLayers = nullptr;
   sEnv = nullptr;
   sAppendAppNotesToCrashReport = nullptr;
-  sChangeWindowDistance = nullptr;
+  sMoveWindowDistance = nullptr;
+  sOnMaxCompositionLayersAvailable = nullptr;
 }
 
 void
@@ -257,13 +252,6 @@ void
 VRBrowser::HandleScrollEvent(jint aWidgetHandle, jint aController, jfloat aX, jfloat aY) {
   if (!ValidateMethodID(sEnv, sActivity, sHandleScrollEvent, __FUNCTION__)) { return; }
   sEnv->CallVoidMethod(sActivity, sHandleScrollEvent, aWidgetHandle, aController, aX, aY);
-  CheckJNIException(sEnv, __FUNCTION__);
-}
-
-void
-VRBrowser::HandleAudioPose(jfloat qx, jfloat qy, jfloat qz, jfloat qw, jfloat px, jfloat py, jfloat pz) {
-  if (!ValidateMethodID(sEnv, sActivity, sHandleAudioPose, __FUNCTION__)) { return; }
-  sEnv->CallVoidMethod(sActivity, sHandleAudioPose, qx, qy, qz, qw, px, py, pz);
   CheckJNIException(sEnv, __FUNCTION__);
 }
 
@@ -362,6 +350,7 @@ VRBrowser::GetStorageAbsolutePath(const std::string& aRelativePath) {
   const char *cstr = sEnv->GetStringUTFChars(jStr, nullptr);
   std::string str = std::string(cstr);
   sEnv->ReleaseStringUTFChars(jStr, cstr);
+  sEnv->DeleteLocalRef(jStr);
 
   if (aRelativePath.empty()) {
     return str;
@@ -405,6 +394,7 @@ VRBrowser::GetActiveEnvironment() {
   const char *cstr = sEnv->GetStringUTFChars(jStr, nullptr);
   std::string str = std::string(cstr);
   sEnv->ReleaseStringUTFChars(jStr, cstr);
+  sEnv->DeleteLocalRef(jStr);
 
   return str;
 }
@@ -416,15 +406,6 @@ VRBrowser::GetPointerColor() {
   CheckJNIException(sEnv, __FUNCTION__);
 
   return (int32_t )jHexColor;
-}
-
-bool
-VRBrowser::AreLayersEnabled() {
-  if (!ValidateMethodID(sEnv, sActivity, sAreLayersEnabled, __FUNCTION__)) { return false; }
-  jboolean enabled = sEnv->CallBooleanMethod(sActivity, sAreLayersEnabled);
-  CheckJNIException(sEnv, __FUNCTION__);
-
-  return enabled;
 }
 
 void
@@ -511,9 +492,16 @@ VRBrowser::OnControllersAvailable() {
 }
 
 void
-VRBrowser::ChangeWindowDistance(jfloat aDelta) {
-    if (!ValidateMethodID(sEnv, sActivity, sChangeWindowDistance, __FUNCTION__)) { return; }
-    sEnv->CallVoidMethod(sActivity, sChangeWindowDistance, aDelta);
+VRBrowser::MoveWindowDistance(jfloat aMeters) {
+    if (!ValidateMethodID(sEnv, sActivity, sMoveWindowDistance, __FUNCTION__)) { return; }
+    sEnv->CallVoidMethod(sActivity, sMoveWindowDistance, aMeters);
+    CheckJNIException(sEnv, __FUNCTION__);
+}
+
+void
+VRBrowser::OnMaxCompositionLayersAvailable(jint aNumLayers) {
+    if (!ValidateMethodID(sEnv, sActivity, sOnMaxCompositionLayersAvailable, __FUNCTION__)) { return; }
+    sEnv->CallVoidMethod(sActivity, sOnMaxCompositionLayersAvailable, aNumLayers);
     CheckJNIException(sEnv, __FUNCTION__);
 }
 

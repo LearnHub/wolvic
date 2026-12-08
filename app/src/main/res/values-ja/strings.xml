@@ -290,9 +290,6 @@
     <!-- This string is used to label a button in the 'Settings' dialog window that, when pressed,
          opens a dialog box that contains controller-related options: pointer color and scroll direction. -->
     <string name="settings_controller_options">コントローラーオプション</string>
-    <!-- This string is displayed in the 'Settings' dialog window and, is used to label an,
-         On/Off switch that enables/disables the speech-data reporting. -->
-    <string name="settings_report_speech_data">スピーチデータの報告</string>
     <!-- This string is used to label a button that, when pressed, loads a website
          that allows the user file an issue or problem they may have encountered while using the
          application or while visiting a site. -->
@@ -614,11 +611,7 @@
     <!-- This string is a label above the group of switches that indicates that the switches below
          relate to Wolvic data collection and use.
          '%1$s' Will be replaced at runtime with the app name. -->
-    <string name="security_options_speech_data_collection_title">%1$s のデータの収集と使用</string>
-    <!-- This string labels an Allow/Don't Allow switch in the Privacy and Security settings dialog
-     and is used to enable or disable permission to collect speech data.
-     '%1$s' Will be replaced at runtime with the app name. -->
-    <string name="security_options_speech_data_collect">発話データの収集を %1$s に許可する</string>
+    <string name="security_options_data_collection_title">%1$s のデータの収集と使用</string>
     <!-- This string labels an Allow/Don't Allow switch in the Privacy and Security settings dialog
      and is used to enable or disable permission to collect telemetry data.
      '%1$s' Will be replaced at runtime with the app name. -->
@@ -699,7 +692,7 @@
     <!-- This string is displayed when selecting a video playback mode. -->
     <string name="video_mode_360">360</string>
     <!-- This string is displayed when selecting a video playback mode. -->
-    <string name="video_mode_360_stereo">360 ステレオ</string>
+    <string name="video_mode_360_stereo">ステレオ 360 上から下</string>
     <!-- This string is displayed when selecting a video playback mode. -->
     <string name="video_mode_180">180</string>
     <!-- This string is displayed when selecting a video playback mode. -->
@@ -1287,19 +1280,6 @@
     <string name="performance_title">パフォーマンスが低下しています</string>
     <!-- This string is displayed as the message body of a dialog displayed when poor web page performance has been detected and the page has been unloaded to restore performance. -->
     <string name="performance_message">このウェブページはパフォーマンスに影響を及ぼすため、読み込みが中断されています。ウィンドウのサイズを小さくすると、ウェブページのパフォーマンスを改善できる場合があります。</string>
-    <!-- This string is displayed in the title of the Voice Search samples collect dialog. That dialog is shown the first time
-         a user tries to use the voice search.
-         '%1$s' Will be replaced at runtime with the app name. -->
-    <string name="voice_samples_collect_data_dialog_title">%1$s に音声サンプルの収集を許可しますか？</string>
-    <!-- This string is displayed in the description of the Voice Search samples collect dialog. That dialog is shown the first time
-         a user tries to use the voice search. -->
-    <string name="voice_samples_collect_dialog_description2"><![CDATA[音声認識や他のサービスを改善するには、研究のために音声サンプルを収集する必要があります。私たちは個人識別が可能な情報を含めずに、安全にデータを保存します。音声検索は、収集を許可しなくても、いつでも使用できます。<a href="privacy">詳細情報</a>]]></string>
-    <!-- This string is displayed in the button of the Voice Search samples collect dialog.
-         When clicked the user opts in to the voice data collection. -->
-    <string name="voice_samples_collect_dialog_allow">許可する</string>
-    <!-- This string is displayed in the button of the Voice Search samples collect dialog.
-         When clicked the user opts out of the voice data collection. -->
-    <string name="voice_samples_collect_dialog_do_not_allow">許可しない</string>
     <!-- This string is displayed in the content language list in front of the system default language in between parenthesis -->
     <string name="language_default">既定</string>
     <!-- This string is displayed in the URL bar when the user is in the home page.
@@ -1630,7 +1610,7 @@ the Select` button. When clicked it closes all the previously selected tabs -->
     <string name="download_addon_install_confirm_install">インストール</string>
     <string name="download_addon_install_blocked">ローカルアドオンのインストールはブロックされています</string>
     <string name="download_addon_install_blocked_body">開発者オプションにローカルアドオンのインストールを許可する。</string>
-    <string name="voice_service_metkai">MeetKai</string>
+    <string name="voice_service_vosk">Vosk (オフライン)</string>
     <string name="upload_button">アップロード</string>
     <string name="upload_list_empty">アップロードできるファイルがありません</string>
     <string name="addons_experimental_section_title">実験的</string>
@@ -1686,7 +1666,6 @@ the Select` button. When clicked it closes all the previously selected tabs -->
     <string name="display_options_latin_auto_complete">ラテン文字キーボード入力の自動補完</string>
     <string name="display_options_head_lock">ヘッドロックを有効にする</string>
     <string name="display_options_windows_distance">ウィンドウ間の距離</string>
-    <string name="experimental_features">実験的機能</string>
     <string name="controller_options_haptic_feedback">感触フィードバック</string>
     <string name="fxa_account_options_device_name">デバイスの名前</string>
     <string name="voice_input_start">何を入力しますか？</string>
@@ -1787,9 +1766,9 @@ the Select` button. When clicked it closes all the previously selected tabs -->
 \n
 \n\t• Google: https://policies.google.com/privacy
 \n\t• Facebook: https://www.facebook.com/about/privacy/update
-\n\t• MeetKai: https://meetkai.com/privacy
+\n\t• Vosk: https://alphacephei.com/vosk
 \n
-\nまたIGALIAはブラウザーの音声認識を利用する際Meetkaiは完全に匿名化した音声採録をサービスの向上の為に保持することをお知らせします。音声自体は保管されませんそして素性に連結することもありません。MeetKai のプライバシーポリシーについては以下のリンクを参照してください：https://meetkai.com/es/privacy。IGALIAは採録をユーザーの素性に連結またはプライバシーに関与することを望まないので個人的または機密的な情報を音声アドレスに含まないことを要請します。
+\nまたIGALIAはブラウザーの音声認識オプションを使用する場合、Voskはデバイス上で完全にオフラインで音声データを処理することを通知します。音声データや文字起こしが外部サーバーに送信されることはありません。すべての処理はローカルで行われ、プライバシーが完全に保護されます。
 \nIGALIAは当事者の個人データのアクセス、更正、削除、反対、取り扱いの制限、とポータビリティの権利の行使を保証する。
 \nそのためIGALIAは該当する権利の行使の内部プロトコル・手続を設置した。
 \n以下が当事者の権利の行使をするための手順です：IGALIAの物理住所Calle Bugallal Marchesi, 22, 1o, 15008, A Coruñaへ要請を送る(Reference: “Data Protection”と記入）または以下のメールアドレに送る： info@igalia.com。
@@ -1824,8 +1803,6 @@ the Select` button. When clicked it closes all the previously selected tabs -->
     <string name="vision_glass_error_message">エラーが発生しました。\nもう一度お試しください。</string>
     <string name="controller_options_handtracking">ハンドトラッキング</string>
     <string name="tabs_bookmark_selected">タブをブックマークに追加</string>
-    <string name="incompatible_os_version_title">サポートされていないバージョンです</string>
-    <string name="incompatible_os_version_message">現在のシステムバージョンはサポートされていません。Wolvicは少なくともバージョン%1$sが必要です。</string>
     <string name="vision_glass_realign_dialog_explanation">コントローラーを設定するには、電話をまっすぐ前に向けてボタンをタップしてください。</string>
     <string name="display_options_tabs_location">タブの位置</string>
     <string name="display_options_tabs_location_tray">ツールトレイ</string>
@@ -1842,4 +1819,68 @@ the Select` button. When clicked it closes all the previously selected tabs -->
     <string name="new_tab">新しいタブ</string>
     <string name="new_private_tab">新しいプライベートタブ</string>
     <string name="close_tab">タブを閉じる</string>
+    <string name="settings_language_ukrainian">ウクライナ語</string>
+    <string name="add_search_engine_title">検索エンジンを追加</string>
+    <string name="add_search_engine_name_title">名前</string>
+    <string name="add_search_engine_name_hint">検索エンジン名を入力</string>
+    <string name="add_search_engine_search_url_title">検索 URL</string>
+    <string name="add_search_engine_search_url_hint">https://example.com/search?q={searchTerms}</string>
+    <string name="add_search_engine_suggest_url_title">候補 URL (任意)</string>
+    <string name="add_search_engine_suggest_url_hint">https://example.com/suggest?q={searchTerms}</string>
+    <string name="add_search_engine_save">保存</string>
+    <string name="add_search_engine_cancel">キャンセル</string>
+    <string name="edit_search_engine_title">検索エンジンを編集</string>
+    <string name="edit_search_engine_save">更新</string>
+    <string name="search_engine_deleted">検索エンジンを削除しました</string>
+    <string name="delete_search_engine_dialog_title">検索エンジンを削除</string>
+    <string name="delete_search_engine_dialog_text">本当に検索エンジン「%1$s」を削除してもよろしいですか？</string>
+    <string name="custom_search_engines_title">カスタム検索エンジン</string>
+    <string name="custom_search_engines_empty">カスタム検索エンジンはありません。「検索エンジンを追加」ボタンで追加できます。</string>
+    <string name="custom_search_engines_manage">カスタム検索エンジン</string>
+    <string name="custom_search_engines_list_header">カスタム検索エンジン</string>
+    <string name="search_engine_error_url_required">URL は必須です</string>
+    <string name="search_engine_error_url_placeholder">URL には %s または {searchTerms} プレースホルダーを含める必要があります</string>
+    <string name="search_engine_error_url_scheme">URL にはスキーム (http:// または https://) が必要です</string>
+    <string name="search_engine_error_url_scheme_unsupported">http / https の URL のみ使用できます</string>
+    <string name="search_engine_error_url_host">URL には有効なホストが必要です</string>
+    <string name="search_engine_error_url_private">セキュリティ上の理由により、プライベートネットワークまたは localhost の URL は使用できません</string>
+    <string name="search_engine_error_name_required">名前は必須です</string>
+    <string name="search_engine_error_name_too_long">名前は 50 文字以内にしてください</string>
+    <string name="display_options_open_tabs_in_background">新しいタブをバックグラウンドで開く</string>
+    <string name="developer_options_homepage_wolvic">wolvic.com</string>
+    <string name="developer_options_homepage_new_tab">新しいタブ</string>
+    <string name="developer_options_homepage_other">その他</string>
+    <string name="close_button">閉じる</string>
+    <string name="delete_button">削除</string>
+    <string name="url_new_tab_title">新しいタブ</string>
+    <string name="controller_options_window_selection">ウィンドウの選択方法</string>
+    <string name="controller_options_click_to_select">クリック</string>
+    <string name="controller_options_hover_to_select">ホバー</string>
+    <string name="announcements_title">お知らせ</string>
+    <string name="disable_hand_tracking_dialog_body">ハンドトラッキングは一時的に無効になっています。次回起動時に自動的に再び有効になります。コントローラーが使用できない場合に問題が発生するのを避けるため、この設定は意図的に保存されません。</string>
+    <string name="addons_list_content_description">アドオンのリスト</string>
+    <string name="addons_permissions_list_content_description">アドオンの許可設定のリスト</string>
+    <string name="autofill_dialog_use_login_list_content_description">保存されたログイン情報の選択リスト</string>
+    <string name="bookmarks_list_content_description">ブックマークのリスト</string>
+    <string name="custom_search_engine_item_delete_content_description">カスタム検索エンジンを削除</string>
+    <string name="custom_search_engines_list_content_description">カスタム検索エンジンのリスト</string>
+    <string name="downloads_list_content_description">ダウンロードしたファイルのリスト</string>
+    <string name="history_list_content_description">閲覧したウェブサイトのリスト</string>
+    <string name="insecure_connection_content_description">接続は安全ではありません</string>
+    <string name="language_item_add_content_description">優先言語に追加</string>
+    <string name="language_item_added_content_description">優先言語に追加済み</string>
+    <string name="language_item_move_down_content_description">言語を下に移動</string>
+    <string name="language_item_move_up_content_description">言語を上に移動</string>
+    <string name="language_item_remove_content_description">優先言語から削除</string>
+    <string name="language_options_available_languages_content_description">利用可能な言語のリスト</string>
+    <string name="language_options_preferred_languages_content_description">優先言語のリスト</string>
+    <string name="new_tab_experiences_list_content_description">おすすめの体験のリスト</string>
+    <string name="new_tab_top_sites_list_content_description">よく閲覧するサイトのリスト</string>
+    <string name="notifications_list_content_description">通知のリスト</string>
+    <string name="privacy_options_saved_logins_list_content_description">保存されたログイン情報のリスト</string>
+    <string name="tabs_close_others">他のタブを閉じる</string>
+    <string name="voice_download_failed">ダウンロードに失敗しました: %1$s</string>
+    <string name="voice_download_model">音声モデルをダウンロードしています…</string>
+    <string name="voice_download_progress">%1$s のモデルをダウンロードしています</string>
+    <string name="video_mode_360_stereo_leftright">ステレオ 360 左から右</string>
 </resources>

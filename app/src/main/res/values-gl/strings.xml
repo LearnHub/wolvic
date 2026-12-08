@@ -101,7 +101,6 @@
     <string name="privacy_options_saved_logins_list_empty_first">Cando un inicio de sesión pode ser gardado, aparecerá un diálogo que permite gardalo.</string>
     <string name="close_bookmarks_tooltip">Pechar marcadores</string>
     <string name="private_browsing_body"><![CDATA[<p>Cando navegas nunha xanela privada, %1$s <strong>non garda</strong>:</p><ul class="two-column"><li>Páxinas visitadas</li><li>Buscas</li><li>Cookies</li><li>Arquivos temporais</li></ul><p>A navegación privada <strong>non garante o anonimato</strong> en Internet. O empregador ou o servizo que proporciona conexión a Internet pode saber que páxinas foron visitadas.</p><p class="about-info">Saber máis sobre <a id="learnMore">navegación privada</a>.</p>]]></string>
-    <string name="voice_samples_collect_dialog_description2"><![CDATA[Para mellorar o recoñecemento de voz e outros servizos, precisamos recoller fragmentos de voz para investigación. Almacenamos os datos de xeito seguro e sen identificar información. Sempre será posible usar a busca por voz, mesmo se non se permite a recolección. <a href="">Saber máis</a>]]></string>
     <string name="hamburger_menu_tooltip">Menú</string>
     <string name="move_tooltip">Mover</string>
     <string name="hamburger_menu_switch_to_desktop">Modo escritorio</string>
@@ -255,7 +254,7 @@
     <string name="video_mode_tooltip">Proxección de video</string>
     <string name="video_mode_3d_side">3D Side by Side</string>
     <string name="video_mode_360">360</string>
-    <string name="video_mode_360_stereo">360 Stereo</string>
+    <string name="video_mode_360_stereo">Estéreo 360 de Arriba a Abaixo</string>
     <string name="video_mode_180">180</string>
     <string name="video_controls_play">Reproducir</string>
     <string name="video_controls_exit">Saír</string>
@@ -335,7 +334,6 @@
     <string name="display_options_sound_effect">Usar efectos de son</string>
     <string name="display_options_head_lock">Activar Head Lock</string>
     <string name="display_options_windows_distance">Distancia das xanelas</string>
-    <string name="experimental_features">Funcionalidades experimentais</string>
     <string name="controller_options_haptic_feedback">Feedback táctil</string>
     <string name="display_options_reset">Restablecer configuración de display</string>
     <string name="privacy_options_reset">Restablecer configuración de privacidade e seguridade</string>
@@ -420,8 +418,6 @@
     <string name="performance_unblock_page">Desbloquear a páxina</string>
     <string name="performance_title">Rendemento baixo da páxina</string>
     <string name="performance_message">Probe a reducir o tamaño da xanela para mellorar o rendemento. Desbloquear esta páxina pode facer que a aplicación se peche por un erro.</string>
-    <string name="voice_samples_collect_data_dialog_title">Permitir a %1$s recoller fragmentos de voz para a busca\?</string>
-    <string name="voice_samples_collect_dialog_allow">Permitir</string>
     <string name="language_default">Por defecto</string>
     <string name="url_home_title">Páxina de inicio de %1$s</string>
     <string name="url_addons_title">Complementos</string>
@@ -573,9 +569,9 @@
 \n
 \n\t• Google: https://policies.google.com/privacy
 \n\t• Facebook: https://www.facebook.com/about/privacy/update
-\n\t• MeetKai: https://meetkai.com/privacy
+\n\t• Vosk: https://alphacephei.com/vosk
 \n
-\nAsí mesmo, IGALIA infórmalle de que mentres utilice a opción de recoñecemento de voz do navegador, Meetkai manterá transcricións de voz totalmente anónimas da súa voz coa finalidade de mellorar o servizo que prestan. A súa voz non se conservará nin haberá ningún xeito de conectar as transcricións coa súa identidade. Máis información sobre a política de privacidade de MeetKai na seguinte ligazón: https://meetkai.com/es/privacy. Igalia nin ten interese en vincular transcricións con ningún usuario nin en afectar á súa privacidade; en consecuencia, Igalia solicita que non se inclúa información persoal ou confidencial de ningún tipo nos seus enderezos de voz sonora.
+\nAsí mesmo, IGALIA infórmalle de que mentres utilice a opción de recoñecemento de voz do navegador, Vosk procesa os seus datos de voz completamente sen conexión no seu dispositivo. Non se transmite ningún dato de voz nin transcricións a servidores externos. Todo o procesamiento execútase localmente, garantindo que a súa privacidade está totalmente protexida.
 \nEn todo caso, IGALIA garante aos interesados o exercicio dos dereitos de acceso, rectificación, supresión, oposición, limitación do tratamento e portabilidade, respecto dos seus datos persoais.
 \nPara tales efectos, IGALIA estableceu un protocolo/procedemento interno para levalos a cabo.
 \nAs partes interesadas poden exercer os seus dereitos como segue: mediante o envío dunha solicitude ao enderezo físico de IGALIA: rúa Bugallal Marchesi, 22, 1o, 15008, A Coruña, Referencia: “Protección de datos”; ou ben, ao seguinte enderezo de correo electrónico: info@igalia.com.
@@ -602,7 +598,6 @@
     <string name="settings_language_norwegian_bokmaal">Noruegués (Bokmaal)</string>
     <string name="settings_language_norwegian_nynorsk">Noruegués (Nyorsk)</string>
     <string name="settings_controller_options">Opcións de controlador</string>
-    <string name="settings_report_speech_data">Reportar datos de voz</string>
     <string name="restart_dialog_restart">Reinicio necesario</string>
     <string name="restart_dialog_text">Debe reiniciar %1$s para completar as modificacións. Quere facelo agora\?</string>
     <string name="restart_now_dialog_button">Reiniciar agora</string>
@@ -631,8 +626,7 @@
     <string name="fxa_account_last_sync_error">Erro de sincronización</string>
     <string name="security_options_login_saved">Inicios de sesión gardados…</string>
     <string name="security_options_autoplay">Reprodución automática de multimedia</string>
-    <string name="security_options_speech_data_collection_title">Recolección e uso de datos de %1$s</string>
-    <string name="security_options_speech_data_collect">Permitir a %1$s recoller datos de voz</string>
+    <string name="security_options_data_collection_title">Recolección e uso de datos de %1$s</string>
     <string name="voice_search_example">Exemplo: Por favor diga \"Videos 360, tempo, novas do día...\"</string>
     <string name="voice_search_permission_after_decline">Dea acceso ao micrófono para usar busca por voz.</string>
     <string name="search_placeholder">Busque na web ou introduza un enderezo</string>
@@ -681,7 +675,6 @@
     <string name="bookmarks_tooltip">Marcadores</string>
     <string name="open_bookmarks_tooltip">Abrir marcadores</string>
     <string name="private_browsing_title">Navegación privada</string>
-    <string name="voice_samples_collect_dialog_do_not_allow">Non permitir</string>
     <string name="tabs_select">Seleccionar</string>
     <string name="tabs_selected_counter_plural">%1$s pestanas seleccionadas</string>
     <string name="tabs_selected_counter_none">0 pestanas seleccionadas</string>
@@ -717,7 +710,7 @@
     <string name="privacy_policy_subtitle_3">Lei aplicable e idioma orixinal</string>
     <string name="privacy_policy_section_3">Esta política de privacidade está suxeita á lei española. O idioma de aplicación desta política de privacidade é o español. Por esta razón, ante calquera posible diferencia entre o orixinal en Español e as traduccións a outros idiomas será considerada prevalente a versión en español que pode atoparse aquí:
 \nhttps://wolvic.com/es/legal/privacy/ .</string>
-    <string name="voice_service_metkai">MeetKai</string>
+    <string name="voice_service_vosk">Vosk (Sen conexión)</string>
     <string name="voice_service_huawei_asr">Recoñecemento de voz automático de Huawei</string>
     <string name="permissions_dialog_remember_choice">Lembrar esta decisión</string>
     <string name="settings_language_galician">Galego</string>
@@ -796,8 +789,6 @@
     <string name="vision_glass_error_message">Houbo un erro.
 \nTente de novo.</string>
     <string name="tabs_bookmark_selected">Gardar nos marcadores</string>
-    <string name="incompatible_os_version_title">Versión non soportada</string>
-    <string name="incompatible_os_version_message">A versión actual do sistema non está soportada. Wolvic require polo menos a versión %1$s</string>
     <string name="controller_options_handtracking">Seguimento de mans</string>
     <string name="vision_glass_realign_dialog_explanation">Para configurar o controlador, apunte o seu teléfono cara adiante e toque o botón.</string>
     <string name="controller_options_pointer_mode">Modo de control do punteiro</string>
@@ -815,4 +806,68 @@
     <string name="new_tab">Nova pestana</string>
     <string name="new_private_tab">Nova pestana privada</string>
     <string name="close_tab">Pechar pestana</string>
+    <string name="settings_language_ukrainian">Ucraíno</string>
+    <string name="display_options_open_tabs_in_background">Abrir novas pestanas en segundo plano</string>
+    <string name="developer_options_homepage_wolvic">wolvic.com</string>
+    <string name="developer_options_homepage_new_tab">Nova pestana</string>
+    <string name="developer_options_homepage_other">Outra</string>
+    <string name="url_new_tab_title">Nova pestana</string>
+    <string name="controller_options_window_selection">Método de selección de xanela</string>
+    <string name="controller_options_click_to_select">Clic</string>
+    <string name="controller_options_hover_to_select">Punteiro</string>
+    <string name="announcements_title">Anuncios</string>
+    <string name="disable_hand_tracking_dialog_body">O seguimento de mans está desactivado temporalmente. Reactivarase automaticamente no próximo inicio. Esta opción non é persistente para evitar problemas cando os controladores non estean dispoñibles.</string>
+    <string name="add_search_engine_title">Engadir motor de busca</string>
+    <string name="add_search_engine_name_title">Nome</string>
+    <string name="add_search_engine_name_hint">Introduza o nome do motor de busca</string>
+    <string name="add_search_engine_search_url_title">URL de busca</string>
+    <string name="add_search_engine_search_url_hint">https://example.com/busca?q={TermosDeBusca}</string>
+    <string name="add_search_engine_suggest_url_title">URL de suxestións (opcional)</string>
+    <string name="add_search_engine_suggest_url_hint">https://example.com/suxestión?q={termosDeBusca}</string>
+    <string name="add_search_engine_save">Gardar</string>
+    <string name="add_search_engine_cancel">Cancelar</string>
+    <string name="edit_search_engine_title">Editar motor de busca</string>
+    <string name="edit_search_engine_save">Actualizar</string>
+    <string name="search_engine_deleted">Motor de busca borrado</string>
+    <string name="delete_search_engine_dialog_title">Borrar motor de busca</string>
+    <string name="delete_search_engine_dialog_text">Está seguro de querer borrar o motor de busca %1$s?</string>
+    <string name="custom_search_engines_title">Motores de busca personalizados</string>
+    <string name="custom_search_engines_empty">Non hai motores de busca personalizados. Use o botón Engadir motor de busca para engadir un.</string>
+    <string name="custom_search_engines_manage">Motores de busca personalizados</string>
+    <string name="custom_search_engines_list_header">Motores de busca personalizados</string>
+    <string name="search_engine_error_url_required">Requírese unha URL</string>
+    <string name="search_engine_error_url_placeholder">A URL debe conter %s ou {termosDeBusca}</string>
+    <string name="search_engine_error_url_scheme">A URL debe ter un esquema (http:// ou https://)</string>
+    <string name="search_engine_error_url_scheme_unsupported">Só se permiten URL http ou https</string>
+    <string name="search_engine_error_url_host">A URL debe ter un host válido</string>
+    <string name="search_engine_error_url_private">Non se admiten URLs de hosts privados/localhost por motivos de seguridade</string>
+    <string name="search_engine_error_name_required">Requírese nome</string>
+    <string name="search_engine_error_name_too_long">O nome debe ter 50 caracteres ou menos</string>
+    <string name="close_button">Pechar</string>
+    <string name="delete_button">Eliminar</string>
+    <string name="custom_search_engines_list_content_description">Lista de motores de busca personalizados</string>
+    <string name="custom_search_engine_item_delete_content_description">Borrar motor de busca personalizado</string>
+    <string name="language_item_add_content_description">Engadir aos idiomas preferidos</string>
+    <string name="language_item_added_content_description">Engadido aos idiomas preferidos</string>
+    <string name="language_item_remove_content_description">Eliminar dos idiomas preferidos</string>
+    <string name="language_item_move_up_content_description">Mover o idioma cara arriba</string>
+    <string name="language_item_move_down_content_description">Mover o idioma cara abaixo</string>
+    <string name="voice_download_model">Descargando modelo de voz…</string>
+    <string name="voice_download_progress">Descargando modelo de %1$s</string>
+    <string name="voice_download_failed">Erro na descarga: %1$s</string>
+    <string name="video_mode_360_stereo_leftright">Estéreo 360 de Esquerda a Dereita</string>
+    <string name="bookmarks_list_content_description">Lista de marcadores</string>
+    <string name="history_list_content_description">Lista de páxinas web visitadas</string>
+    <string name="downloads_list_content_description">Lista de arquivos descargados</string>
+    <string name="addons_list_content_description">Lista de complementos</string>
+    <string name="addons_permissions_list_content_description">Lista de permisos do complemento</string>
+    <string name="notifications_list_content_description">Lista de notificacións</string>
+    <string name="privacy_options_saved_logins_list_content_description">Lista de inicios de sesión gardados</string>
+    <string name="language_options_preferred_languages_content_description">Lista de idiomas preferidos</string>
+    <string name="language_options_available_languages_content_description">Lista de idiomas dispoñibles</string>
+    <string name="insecure_connection_content_description">A conexión non é segura</string>
+    <string name="tabs_close_others">Pechar as outras pestanas</string>
+    <string name="autofill_dialog_use_login_list_content_description">Lista de inicios de sesión gardados para escoller un</string>
+    <string name="new_tab_top_sites_list_content_description">Lista de páxinas web máis visitadas</string>
+    <string name="new_tab_experiences_list_content_description">Lista de experiencias destacadas</string>
 </resources>

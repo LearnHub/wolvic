@@ -15,6 +15,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.AttributeSet;
 import android.util.Log;
+import android.view.InputDevice;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -43,6 +44,7 @@ import com.igalia.wolvic.input.CustomKeyboard;
 import com.igalia.wolvic.input.Keyboard;
 import com.igalia.wolvic.speech.SpeechRecognizer;
 import com.igalia.wolvic.telemetry.TelemetryService;
+import com.igalia.wolvic.ui.keyboards.BaseLatinKeyboard;
 import com.igalia.wolvic.ui.keyboards.ChinesePinyinKeyboard;
 import com.igalia.wolvic.ui.keyboards.ChineseZhuyinKeyboard;
 import com.igalia.wolvic.ui.keyboards.DanishKeyboard;
@@ -60,6 +62,7 @@ import com.igalia.wolvic.ui.keyboards.PolishKeyboard;
 import com.igalia.wolvic.ui.keyboards.RussianKeyboard;
 import com.igalia.wolvic.ui.keyboards.SpanishKeyboard;
 import com.igalia.wolvic.ui.keyboards.SwedishKeyboard;
+import com.igalia.wolvic.ui.keyboards.UkrainianKeyboard;
 import com.igalia.wolvic.ui.keyboards.ThaiKeyboard;
 import com.igalia.wolvic.ui.views.AutoCompletionView;
 import com.igalia.wolvic.ui.views.CustomKeyboardView;
@@ -96,6 +99,7 @@ public class KeyboardWidget extends UIWidget implements CustomKeyboardView.OnKey
     private InputConnection mInputConnection;
     private CompletableFuture<Void> mPostInputCmd;
     private EditorInfo mEditorInfo = new EditorInfo();
+    private boolean mFieldWantsNoSuggestions = false;
     private VoiceSearchWidget mVoiceSearchWidget;
     private AutoCompletionView mAutoCompletionView;
     private KeyboardSelectorView mLanguageSelectorView;
@@ -303,6 +307,7 @@ public class KeyboardWidget extends UIWidget implements CustomKeyboardView.OnKey
         mKeyboards.add(new GermanKeyboard(aContext));
         mKeyboards.add(new SpanishKeyboard(aContext));
         mKeyboards.add(new RussianKeyboard(aContext));
+        mKeyboards.add(new UkrainianKeyboard(aContext));
         mKeyboards.add(new KoreanKeyboard(aContext));
         mKeyboards.add(new ItalianKeyboard(aContext));
         mKeyboards.add(new DanishKeyboard(aContext));
@@ -464,6 +469,38 @@ public class KeyboardWidget extends UIWidget implements CustomKeyboardView.OnKey
         return (int) height;
     }
 
+    // A field wants no suggestions if it says so explicitly (textNoSuggestions) or if its content
+    // is not prose, i.e. URLs, email addresses, passwords, numbers, phones, dates and times.
+    private static boolean wantsNoSuggestions(int aInputType) {
+        if ((aInputType & EditorInfo.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0) {
+            return true;
+        }
+        // Any non-text class (number, phone, datetime, TYPE_NULL) is not prose. This also covers
+        // TYPE_NUMBER_VARIATION_PASSWORD.
+        if ((aInputType & EditorInfo.TYPE_MASK_CLASS) != EditorInfo.TYPE_CLASS_TEXT) {
+            return true;
+        }
+        switch (aInputType & EditorInfo.TYPE_MASK_VARIATION) {
+            case EditorInfo.TYPE_TEXT_VARIATION_URI:
+            case EditorInfo.TYPE_TEXT_VARIATION_EMAIL_ADDRESS:
+            case EditorInfo.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS:
+            case EditorInfo.TYPE_TEXT_VARIATION_PASSWORD:
+            case EditorInfo.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD:
+            case EditorInfo.TYPE_TEXT_VARIATION_WEB_PASSWORD:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private boolean suppressLatinSuggestions() {
+        return mFieldWantsNoSuggestions && mCurrentKeyboard instanceof BaseLatinKeyboard;
+    }
+
+    private boolean usesComposingText() {
+        return mCurrentKeyboard.usesComposingText() && !suppressLatinSuggestions();
+    }
+
     private void resetKeyboardLayout() {
         if ((mEditorInfo.inputType & EditorInfo.TYPE_CLASS_NUMBER) == EditorInfo.TYPE_CLASS_NUMBER) {
             mKeyboardView.setKeyboard(getSymbolsKeyboard());
@@ -483,9 +520,14 @@ public class KeyboardWidget extends UIWidget implements CustomKeyboardView.OnKey
         if (mFocusedView != null && mFocusedView instanceof TextView) {
             ((TextView)mFocusedView).removeTextChangedListener(this);
         }
+        final View previousView = mFocusedView;
         mFocusedView = aFocusedView;
         if (aFocusedView != null && aFocusedView.onCheckIsTextEditor()) {
+            if (previousView != null && previousView != aFocusedView) {
+                finishComposingInPreviousField();
+            }
             mInputConnection = aFocusedView.onCreateInputConnection(mEditorInfo);
+            mFieldWantsNoSuggestions = wantsNoSuggestions(mEditorInfo.inputType);
             resetKeyboardLayout();
             if (mFocusedView != null && mFocusedView instanceof TextView) {
                 ((TextView)mFocusedView).addTextChangedListener(this);
@@ -538,20 +580,21 @@ public class KeyboardWidget extends UIWidget implements CustomKeyboardView.OnKey
     }
 
     public void proxifyLayerIfNeeded(ArrayList<WindowWidget> aWindows) {
-        if (!SettingsStore.getInstance(getContext()).getLayersEnabled()) {
-            return;
-        }
-        boolean proxify = false;
-        for (WindowWidget window: aWindows) {
-            if (window.getPlacement().borderColor != 0) {
-                proxify = true;
-                break;
+        mWidgetManager.checkCompositionLayersSupported((boolean enabled) -> {
+            if (!enabled)
+                return;
+            boolean proxify = false;
+            for (WindowWidget window: aWindows) {
+                if (window.getPlacement().borderColor != 0) {
+                    proxify = true;
+                    break;
+                }
             }
-        }
-        if (mWidgetPlacement.proxifyLayer != proxify) {
-            mWidgetPlacement.proxifyLayer = proxify;
-            mWidgetManager.updateWidget(this);
-        }
+            if (mWidgetPlacement.proxifyLayer != proxify) {
+                mWidgetPlacement.proxifyLayer = proxify;
+                mWidgetManager.updateWidget(this);
+            }
+        });
     }
 
     private void hideOverlays() {
@@ -767,6 +810,23 @@ public class KeyboardWidget extends UIWidget implements CustomKeyboardView.OnKey
         return  custom != null ? custom : mDefaultKeyboardSymbols;
     }
 
+    // The word being composed belongs to the field that is losing the focus, it must be committed
+    // there instead of replacing the text in the newly focused field.
+    private void finishComposingInPreviousField() {
+        final InputConnection currentConnection = mInputConnection;
+        if (mComposingText.isEmpty() || currentConnection == null)
+            return;
+
+        mComposingText = "";
+        mComposingDisplayText = "";
+        final Handler handler = currentConnection.getHandler();
+        if (handler != null) {
+            handler.post(currentConnection::finishComposingText);
+        } else {
+            postInputCommand(() -> postUICommand(currentConnection::finishComposingText));
+        }
+    }
+
     private void cleanComposingText() {
         if (mComposingText.length() > 0 && mInputConnection != null) {
             mComposingText = "";
@@ -866,7 +926,8 @@ public class KeyboardWidget extends UIWidget implements CustomKeyboardView.OnKey
         if (mLanguageSelectorView.getItems() == null || mLanguageSelectorView.getItems().size() == 0) {
             ArrayList<KeyboardSelectorView.Item> items = new ArrayList<>();
             for (KeyboardInterface keyboard: mKeyboards) {
-                items.add(new KeyboardSelectorView.Item(StringUtils.capitalize(keyboard.getKeyboardTitle()), keyboard));
+                String title = keyboard.getKeyboardTitle();
+                items.add(new KeyboardSelectorView.Item(title != null ? StringUtils.capitalize(title) : "", keyboard));
             }
             mLanguageSelectorView.setItems(items);
         }
@@ -999,7 +1060,7 @@ public class KeyboardWidget extends UIWidget implements CustomKeyboardView.OnKey
     }
 
     private void handleSpace() {
-        if (mCurrentKeyboard.usesComposingText() && mComposingText.length() == 0) {
+        if (usesComposingText() && mComposingText.length() == 0) {
             // Do not compose text when space is clicked on an empty composed text
             final InputConnection connection = mInputConnection;
             postInputCommand(() -> postDisplayCommand(() -> connection.commitText(" ", 1)));
@@ -1102,7 +1163,7 @@ public class KeyboardWidget extends UIWidget implements CustomKeyboardView.OnKey
 
         final String text = aText;
         final InputConnection connection = mInputConnection;
-        if (mCurrentKeyboard.usesComposingText() && !mIsInVoiceInput) {
+        if (usesComposingText() && !mIsInVoiceInput) {
             postInputCommand(() -> {
                 CharSequence seq = connection.getSelectedText(0);
                 String selected = seq != null ? seq.toString() : "";
@@ -1216,13 +1277,13 @@ public class KeyboardWidget extends UIWidget implements CustomKeyboardView.OnKey
     };
 
     private void updateCandidates(ResetComposingText resetComposingText) {
-        if (mInputConnection == null || !mCurrentKeyboard.supportsAutoCompletion()) {
+        if (mInputConnection == null || !mCurrentKeyboard.supportsAutoCompletion() || suppressLatinSuggestions()) {
             setAutoCompletionVisible(false);
             updateSpecialKeyLabels();
             return;
         }
 
-        if (mCurrentKeyboard.usesComposingText()) {
+        if (usesComposingText()) {
             postInputCommand(() -> {
                 final KeyboardInterface.CandidatesResult candidates = mCurrentKeyboard.getCandidates(mComposingText);
                 postUICommand(() -> {
@@ -1337,13 +1398,20 @@ public class KeyboardWidget extends UIWidget implements CustomKeyboardView.OnKey
         final InputConnection connection = mInputConnection;
         if (connection != null) {
             if (isAttachToWindowWidget()) {
-                if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                if (event.isSystem()) {
                     return false;
-                } else {
+                }
+                // Only forward to Web engine and dismiss the VR keyboard for physical keyboard
+                // events (SOURCE_KEYBOARD). Controller/gamepad events (SOURCE_GAMEPAD) must
+                // not dismiss the keyboard: dismiss() does not notify the engine, so it would
+                // never re-show it. The typed character was already committed via MotionEvent from
+                // the VRB input layer; the redundant KeyEvent from Meta Horizon OS must be ignored here.
+                if ((event.getSource() & InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD) {
                     connection.sendKeyEvent(event);
                     dismiss();
+                    return true;
                 }
-                return true;
+                return false;
             }
             // Android Components do not support InputConnection.sendKeyEvent()
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
@@ -1461,8 +1529,8 @@ public class KeyboardWidget extends UIWidget implements CustomKeyboardView.OnKey
         if (mFocusedView == null || mInputConnection == null) {
             return;
         }
-        if (mCurrentKeyboard.usesComposingText()) {
-            String code = StringUtils.removeSpaces(aItem.code);
+        if (usesComposingText()) {
+            String code = aItem.code != null ? StringUtils.removeSpaces(aItem.code) : "";
             mComposingText = mCurrentKeyboard.getComposingText(mComposingText, code).trim();
 
             postInputCommand(() -> {
@@ -1498,7 +1566,7 @@ public class KeyboardWidget extends UIWidget implements CustomKeyboardView.OnKey
             return;
         }
 
-        if (!mInternalDeleteHint && mCurrentKeyboard.usesComposingText() && mComposingText.length() > 0 && mTextBefore.length() > 0 && aEditable.toString().length() == 0) {
+        if (!mInternalDeleteHint && usesComposingText() && mComposingText.length() > 0 && mTextBefore.length() > 0 && aEditable.toString().length() == 0) {
             // Text has been cleared externally (e.g. URLBar text clear button)
             mComposingText = "";
             mCurrentKeyboard.clear();

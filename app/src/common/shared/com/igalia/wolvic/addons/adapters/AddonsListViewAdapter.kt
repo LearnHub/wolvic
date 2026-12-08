@@ -106,6 +106,7 @@ class AddonsManagerAdapter(
         val userCountView = view.findViewById<TextView>(R.id.users_count)
         val addButton = view.findViewById<ImageView>(R.id.add_button)
         val allowedInPrivateBrowsingLabel = view.findViewById<ImageView>(R.id.allowed_in_private_browsing_label)
+        val statusWarningView = view.findViewById<TextView>(R.id.add_on_status_warning_message)
         val statusErrorView = view.findViewById<TextView>(R.id.add_on_status_error_message)
         return AddonViewHolder(
             view,
@@ -118,6 +119,7 @@ class AddonsManagerAdapter(
             userCountView,
             addButton,
             allowedInPrivateBrowsingLabel,
+            statusWarningView,
             statusErrorView
         )
     }
@@ -306,25 +308,25 @@ class AddonsManagerAdapter(
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
-    internal data class Section(@StringRes val title: Int)
+    internal data class Section(@param:StringRes val title: Int)
 
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
-    internal data class NotYetSupportedSection(@StringRes val title: Int)
+    internal data class NotYetSupportedSection(@param:StringRes val title: Int)
 
     /**
      * Allows to customize how items should look like.
      */
     data class Style(
-        @ColorRes
+        @param:ColorRes
         val sectionsTextColor: Int? = null,
-        @ColorRes
+        @param:ColorRes
         val addonNameTextColor: Int? = null,
-        @ColorRes
+        @param:ColorRes
         val addonSummaryTextColor: Int? = null,
         val sectionsTypeFace: Typeface? = null,
-        @ColorRes
+        @param:ColorRes
         val addonBackgroundIconColor: Int? = null,
-        @DrawableRes
+        @param:DrawableRes
         val addonAllowPrivateBrowsingLabelDrawableRes: Int? = null
     ) {
         internal fun maybeSetSectionsTextColor(textView: TextView) {

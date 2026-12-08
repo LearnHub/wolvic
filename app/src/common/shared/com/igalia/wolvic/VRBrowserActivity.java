@@ -8,6 +8,7 @@ package com.igalia.wolvic;
 import static com.igalia.wolvic.ui.widgets.UIWidget.REMOVE_WIDGET;
 import static com.igalia.wolvic.ui.widgets.Windows.TARGET_ELEMENT_XPATH_PARAMETER;
 
+import android.app.ActivityManager;
 import android.content.BroadcastReceiver;
 import android.content.ComponentCallbacks2;
 import android.content.Context;
@@ -29,6 +30,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
+import android.os.SystemClock;
 import android.util.Log;
 import android.util.Pair;
 import android.view.KeyEvent;
@@ -62,8 +64,6 @@ import com.igalia.wolvic.browser.api.WSession;
 import com.igalia.wolvic.browser.engine.EngineProvider;
 import com.igalia.wolvic.browser.engine.Session;
 import com.igalia.wolvic.browser.engine.SessionStore;
-import com.igalia.wolvic.crashreporting.CrashReporterService;
-import com.igalia.wolvic.crashreporting.GlobalExceptionHandler;
 import com.igalia.wolvic.geolocation.GeolocationWrapper;
 import com.igalia.wolvic.input.MotionEventGenerator;
 import com.igalia.wolvic.search.SearchEngineWrapper;
@@ -91,7 +91,6 @@ import com.igalia.wolvic.ui.widgets.WidgetManagerDelegate;
 import com.igalia.wolvic.ui.widgets.WidgetPlacement;
 import com.igalia.wolvic.ui.widgets.WindowWidget;
 import com.igalia.wolvic.ui.widgets.Windows;
-import com.igalia.wolvic.ui.widgets.dialogs.CrashDialogWidget;
 import com.igalia.wolvic.ui.widgets.dialogs.LegalDocumentDialogWidget;
 import com.igalia.wolvic.ui.widgets.dialogs.PromptDialogWidget;
 import com.igalia.wolvic.ui.widgets.dialogs.SendTabDialogWidget;
@@ -115,11 +114,9 @@ import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.Map;
 import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.ScheduledThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 
 import kotlinx.coroutines.CoroutineScope;
 
@@ -184,21 +181,6 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
         return false;
     }
 
-    private BroadcastReceiver mCrashReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if((intent.getAction() != null) && intent.getAction().equals(CrashReporterService.CRASH_ACTION)) {
-                Intent crashIntent;
-                if (Build.VERSION.SDK_INT > Build.VERSION_CODES.S_V2) {
-                    crashIntent = intent.getParcelableExtra(CrashReporterService.DATA_TAG, Intent.class);
-                } else {
-                    crashIntent = intent.getParcelableExtra(CrashReporterService.DATA_TAG);
-                }
-                handleContentCrashIntent(crashIntent);
-            }
-        }
-    };
-
     private LifecycleRegistry mLifeCycle;
 
     @NonNull
@@ -257,6 +239,17 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
     static final int UPDATE_NATIVE_WIDGETS_DELAY = 50; // milliseconds
 
     static final String LOGTAG = SystemUtils.createLogtag(VRBrowserActivity.class);
+
+    // Auto Backup restricted-mode recovery (see onCreate). When the system runs the app in restricted
+    // backup mode the base android.app.Application is bound instead of VRBrowserApplication; we detect that
+    // and restart into a fresh process. These guard against a restart storm if a backup is still active.
+    private static final String KEY_RESTRICTED_MODE_RESTART = "restricted_mode_restart_uptime";
+    private static final long RESTRICTED_RESTART_WINDOW_MS = 10_000L;
+    // How far the window travels for a given amount of hand travel. The distance range
+    // spanned by window_world_z_min..max is wider than a comfortable reach, so the hand
+    // needs amplifying to cover it.
+    private static final float WINDOW_MOVE_GAIN = 5.0f;
+
     ConcurrentHashMap<Integer, Widget> mWidgets;
     private int mWidgetHandleIndex = 1;
     AudioEngine mAudioEngine;
@@ -265,14 +258,12 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
     int mLastGesture;
     SwipeRunnable mLastRunnable;
     Handler mHandler = new Handler(Looper.getMainLooper());
-    Runnable mAudioUpdateRunnable;
     Windows mWindows;
     RootWidget mRootWidget;
     VersionLabelWidget mVersionLabel;
     KeyboardWidget mKeyboard;
     NavigationBarWidget mNavigationBar;
     AbstractTabsBar mTabsBar;
-    CrashDialogWidget mCrashDialog;
     TrayWidget mTray;
     WhatsNewWidget mWhatsNewWidget = null;
     WebXRInterstitialWidget mWebXRInterstitial;
@@ -284,6 +275,7 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
     LinkedList<WebXRListener> mWebXRListeners;
     LinkedList<Runnable> mBackHandlers;
     private final MutableLiveData<Boolean> mIsPresentingImmersive = new MutableLiveData<>(false);
+    private long mImmersiveStartMs; // For telemetry, the time when immersive mode was entered.
     private Thread mUiThread;
     private LinkedList<Pair<Object, Float>> mBrightnessQueue;
     private Pair<Object, Float> mCurrentBrightness;
@@ -297,8 +289,7 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
     private boolean mHideWebXRIntersitial = false;
     private FragmentController mFragmentController;
     private LinkedHashMap<Integer, WidgetPlacement> mPendingNativeWidgetUpdates = new LinkedHashMap<>();
-    private ScheduledThreadPoolExecutor mPendingNativeWidgetUpdatesExecutor = new ScheduledThreadPoolExecutor(1);
-    private ScheduledFuture<?> mNativeWidgetUpdatesTask = null;
+    private boolean mWindowMoveActive = false;
     private Media mPrevActiveMedia = null;
     private boolean mIsPassthroughEnabled = false;
     private boolean mIsHandTrackingEnabled = true;
@@ -311,6 +302,8 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
     private boolean mIsEyeTrackingSupported;
     private String mImmersiveParentElementXPath = "";
     private String mImmersiveTargetElementXPath = "";
+    private OptionalInt mMaxCompositionLayers = OptionalInt.empty();
+    private LinkedList<CheckCompositionLayersCallback> mCompositionLayersPendingCallbacks;
 
     private ViewTreeObserver.OnGlobalFocusChangeListener globalFocusListener = new ViewTreeObserver.OnGlobalFocusChangeListener() {
         @Override
@@ -332,6 +325,11 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        if (!(getApplication() instanceof VRBrowserApplication)) {
+            recoverFromRestrictedBackupMode();
+            return;
+        }
+
         mFragmentController = FragmentController.createController(new FragmentControllerCallbacks(this, new Handler(Looper.getMainLooper()), 0));
         mFragmentController.attachHost(null);
         mFragmentController.dispatchActivityCreated();
@@ -343,20 +341,6 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
             TelemetryService.setService(new OpenTelemetry(getApplication()));
         }
 
-        // Fix for infinite restart on startup crashes.
-        long count = SettingsStore.getInstance(getBaseContext()).getCrashRestartCount();
-        boolean cancelRestart = count > CrashReporterService.MAX_RESTART_COUNT;
-        if (cancelRestart) {
-            super.onCreate(savedInstanceState);
-            Log.e(LOGTAG, "Cancel Restart");
-            finish();
-            return;
-        }
-        SettingsStore.getInstance(getBaseContext()).incrementCrashRestartCount();
-        mHandler.postDelayed(() -> SettingsStore.getInstance(getBaseContext()).resetCrashRestartCount(), RESET_CRASH_COUNT_DELAY);
-        // Set a global exception handler as soon as possible
-        GlobalExceptionHandler.register(this.getApplicationContext());
-
         if (DeviceType.isOculusBuild()) {
             workaroundGeckoSigAction();
         }
@@ -367,15 +351,6 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
         WRuntime runtime = EngineProvider.INSTANCE.getOrCreateRuntime(this);
         runtime.appendAppNotesToCrashReport("Wolvic " + BuildConfig.VERSION_NAME + "-" + BuildConfig.VERSION_CODE + "-" + BuildConfig.FLAVOR + "-" + BuildConfig.BUILD_TYPE + " (" + BuildConfig.GIT_HASH + ")");
 
-        // Create broadcast receiver for getting crash messages from crash process
-        IntentFilter intentFilter = new IntentFilter();
-        intentFilter.addAction(CrashReporterService.CRASH_ACTION);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            registerReceiver(mCrashReceiver, intentFilter, BuildConfig.APPLICATION_ID + "." + getString(R.string.app_permission_name), null, Context.RECEIVER_NOT_EXPORTED);
-        } else {
-            registerReceiver(mCrashReceiver, intentFilter, BuildConfig.APPLICATION_ID + "." + getString(R.string.app_permission_name), null);
-        }
-
         mLastGesture = NoGesture;
         mWidgetUpdateListeners = new LinkedList<>();
         mPermissionListeners = new LinkedList<>();
@@ -384,6 +359,7 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
         mWebXRListeners = new LinkedList<>();
         mBackHandlers = new LinkedList<>();
         mBrightnessQueue = new LinkedList<>();
+        mCompositionLayersPendingCallbacks = new LinkedList<>();
         mCurrentBrightness = Pair.create(null, 1.0f);
         mWidgets = new ConcurrentHashMap<>();
 
@@ -405,7 +381,6 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
             Log.i(LOGTAG, "AudioEngine sounds preloaded!");
             // mAudioEngine.playSound(AudioEngine.Sound.AMBIENT, true);
         });
-        mAudioUpdateRunnable = () -> mAudioEngine.update();
 
         mSettings = SettingsStore.getInstance(this);
         mSettings.initModel(this);
@@ -436,10 +411,6 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
 
         mPoorPerformanceAllowList = new HashSet<>();
 
-        // FIXME: We don't have any crash report analysis tool, so we need to disable this for the time being.
-        if (false)
-            checkForCrash();
-
         setLockMode(mSettings.isHeadLockEnabled() ? WidgetManagerDelegate.HEAD_LOCK : WidgetManagerDelegate.NO_LOCK);
         if (mSettings.getPointerMode() == WidgetManagerDelegate.TRACKED_EYE)
             checkEyeTrackingPermissions(aPermissionGranted -> setPointerMode(aPermissionGranted ? WidgetManagerDelegate.TRACKED_EYE : WidgetManagerDelegate.TRACKED_POINTER));
@@ -457,6 +428,29 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
          */
 
         getLifecycleRegistry().setCurrentState(Lifecycle.State.CREATED);
+    }
+
+    // Called from onCreate when getApplication() is not a VRBrowserApplication. That happens when Android
+    // runs us in Auto Backup restricted mode, where the base android.app.Application is bound to this
+    // (reused) process instead of our subclass (see https://developer.android.com/identity/data/autobackup).
+    // Our service locator is then unavailable and every cast in onCreate would crash, so we recover by
+    // restarting into a fresh, normally-bound process. We loop-protect to avoid a restart storm if a backup
+    // is still active (the new process could be restricted again, e.g. if the OS relaunches us to retry the
+    // backup it considers interrupted). This method never returns: both branches terminate the process.
+    private void recoverFromRestrictedBackupMode() {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        long now = SystemClock.elapsedRealtime();
+        long last = prefs.getLong(KEY_RESTRICTED_MODE_RESTART, 0);
+        Log.e(LOGTAG, "Application is " + getApplication().getClass().getName() + " (Auto Backup restricted mode); recovering");
+        if (last == 0 || now < last || now - last > RESTRICTED_RESTART_WINDOW_MS) {
+            // commit() (NOT apply()): SystemUtils.restart() calls Runtime.exit(0), which bypasses
+            // QueuedWork.waitToFinish(); an async apply() could be lost -> lost timestamp -> restart storm.
+            prefs.edit().putLong(KEY_RESTRICTED_MODE_RESTART, now).commit();
+            SystemUtils.restart(getApplicationContext());
+        } else {
+            // backup still active: close cleanly instead of storming
+            Runtime.getRuntime().exit(0);
+        }
     }
 
     protected void initializeWidgets() {
@@ -508,11 +502,6 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
 
             @Override
             public void onWindowVideoAvailabilityChanged(@NonNull WindowWidget aWindow) {
-                @CPULevelFlags int cpuLevel = mWindows.isVideoAvailable() ? WidgetManagerDelegate.CPU_LEVEL_HIGH :
-                        WidgetManagerDelegate.CPU_LEVEL_NORMAL;
-
-                queueRunnable(() -> setCPULevelNative(cpuLevel));
-
                 if (mPlatformPlugin != null) {
                     mPlatformPlugin.onVideoAvailabilityChange();
                 }
@@ -751,8 +740,6 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
     protected void onDestroy() {
         ((VRBrowserApplication)getApplication()).onActivityDestroy();
         SettingsStore.getInstance(getBaseContext()).setPid(0);
-        // Unregister the crash service broadcast receiver
-        unregisterReceiver(mCrashReceiver);
         mSearchEngineWrapper.unregisterForUpdates();
         if (mPlatformPlugin != null)
             mPlatformPlugin.unregisterListener(this);
@@ -791,7 +778,23 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
         mViewModelStore.clear();
         // Always exit to work around https://github.com/MozillaReality/FirefoxReality/issues/3363
         finish();
+        killAuxiliaryProcesses();
         System.exit(0);
+    }
+
+    // Gecko's crash helper process outlives the main process after System.exit() until the OS reaps
+    // it, which makes the package look alive.
+    private void killAuxiliaryProcesses() {
+        ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        if (am == null || am.getRunningAppProcesses() == null) {
+            return;
+        }
+        int myPid = Process.myPid();
+        for (ActivityManager.RunningAppProcessInfo info : am.getRunningAppProcesses()) {
+            if (info.pid != myPid) {
+                Process.killProcess(info.pid);
+            }
+        }
     }
 
     @Override
@@ -1071,44 +1074,6 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
         mConnectionAvailable = connected;
     };
 
-    private void checkForCrash() {
-        final ArrayList<String> files = CrashReporterService.findCrashFiles(getBaseContext());
-        if (files.isEmpty()) {
-            Log.d(LOGTAG, "No crash files found.");
-            return;
-        }
-        boolean isCrashReportingEnabled = SettingsStore.getInstance(this).isCrashReportingEnabled();
-        if (isCrashReportingEnabled) {
-            SystemUtils.postCrashFiles(this, files);
-
-        } else {
-            if (mCrashDialog == null) {
-                mCrashDialog = new CrashDialogWidget(this, files);
-            }
-            mCrashDialog.show(UIWidget.REQUEST_FOCUS);
-        }
-    }
-
-    private void handleContentCrashIntent(@NonNull final Intent intent) {
-        Log.e(LOGTAG, "Got content crashed intent");
-        final String dumpFile = intent.getStringExtra(getCrashReportIntent().extra_minidump_path);
-        final String extraFile = intent.getStringExtra(getCrashReportIntent().extra_extras_path);
-        Log.d(LOGTAG, "Dump File: " + dumpFile);
-        Log.d(LOGTAG, "Extras File: " + extraFile);
-        Log.d(LOGTAG, "Fatal: " + intent.getBooleanExtra(getCrashReportIntent().extra_crash_fatal, false));
-
-        boolean isCrashReportingEnabled = SettingsStore.getInstance(this).isCrashReportingEnabled();
-        if (isCrashReportingEnabled) {
-            SystemUtils.postCrashFiles(this, dumpFile, extraFile);
-
-        } else {
-            if (mCrashDialog == null) {
-                mCrashDialog = new CrashDialogWidget(this, dumpFile, extraFile);
-            }
-            mCrashDialog.show(UIWidget.REQUEST_FOCUS);
-        }
-    }
-
     FrameLayout getWidgetContainer() {
         return mWidgetContainer;
     }
@@ -1117,26 +1082,7 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
 
-        // Determine which lifecycle or system event was raised.
-        switch (level) {
-
-            case ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN:
-            case ComponentCallbacks2.TRIM_MEMORY_BACKGROUND:
-            case ComponentCallbacks2.TRIM_MEMORY_MODERATE:
-            case ComponentCallbacks2.TRIM_MEMORY_COMPLETE:
-                // Curently ignore these levels. They are handled somewhere else.
-                break;
-            case ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE:
-            case ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW:
-            case ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL:
-                // It looks like these come in all at the same time so just always suspend inactive Sessions.
-                Log.d(LOGTAG, "Memory pressure, suspending inactive sessions.");
-                SessionStore.get().suspendAllInactiveSessions();
-                break;
-            default:
-                Log.e(LOGTAG, "onTrimMemory unknown level: " + level);
-                break;
-        }
+        SessionStore.get().onTrimMemory(level);
     }
 
     private void showAppExitDialog() {
@@ -1175,7 +1121,7 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (isNotSpecialKey(event) && mKeyboard.dispatchKeyEvent(event)) {
+        if (mKeyboard.dispatchKeyEvent(event)) {
             return true;
         }
         return super.dispatchKeyEvent(event);
@@ -1324,7 +1270,7 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
                     return;
                 }
             }
-            float scrollDirection = mSettings.getScrollDirection() == 0 ? 1.0f : -1.0f;
+            float scrollDirection = mSettings.getScrollDirection() == SettingsStore.SCROLL_DIRECTION_NATURAL ? 1.0f : -1.0f;
             MotionEventGenerator.dispatchScroll(widget, aDevice, true,aX * scrollDirection, aY * scrollDirection);
         });
     }
@@ -1374,16 +1320,6 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
         runOnUiThread(() -> {
             showAppExitDialog();
         });
-    }
-
-    @Keep
-    @SuppressWarnings({"UnusedDeclaration"})
-    void handleAudioPose(float qx, float qy, float qz, float qw, float px, float py, float pz) {
-        mAudioEngine.setPose(qx, qy, qz, qw, px, py, pz);
-
-        // https://developers.google.com/vr/reference/android/com/google/vr/sdk/audio/GvrAudioEngine.html#resume()
-        // The initialize method must be called from the main thread at a regular rate.
-        runOnUiThread(mAudioUpdateRunnable);
     }
 
     @Keep
@@ -1438,7 +1374,7 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
                 listener.onEnterWebXR();
             }
         });
-        TelemetryService.startImmersive();
+        mImmersiveStartMs = SystemClock.elapsedRealtime();
 
         PauseCompositorRunnable runnable = new PauseCompositorRunnable();
 
@@ -1461,7 +1397,10 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
             return;
         }
         mIsPresentingImmersive.postValue(false);
-        TelemetryService.stopImmersive();
+        if (mImmersiveStartMs > 0) {
+            TelemetryService.immersiveTime(SystemClock.elapsedRealtime() - mImmersiveStartMs);
+            mImmersiveStartMs = 0;
+        }
 
         if (mLaunchImmersive && mAutoXR) {
             Log.d(LOGTAG, "Launched in AutoXR mode: exiting WebXR will finish the app");
@@ -1572,12 +1511,6 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
         if (mSettings.isHeadLockEnabled())
             return;
         runOnUiThread(() -> mWindows.resetWindowsPosition());
-    }
-
-    @Keep
-    @SuppressWarnings("unused")
-    public boolean areLayersEnabled() {
-        return SettingsStore.getInstance(this).getLayersEnabled();
     }
 
     @Keep
@@ -1831,15 +1764,16 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
     }
 
     private void enqueueUpdateWidgetNativeCall(int handle, WidgetPlacement placement) {
+        final boolean noPendingWidgetUpdates = mPendingNativeWidgetUpdates.isEmpty();
         mPendingNativeWidgetUpdates.put(handle, placement);
 
-        if (mNativeWidgetUpdatesTask == null || mNativeWidgetUpdatesTask.isDone()) {
-            mNativeWidgetUpdatesTask = mPendingNativeWidgetUpdatesExecutor.schedule(() -> {
+        if (noPendingWidgetUpdates) {
+            mHandler.postDelayed(() -> {
                 for (Map.Entry<Integer, WidgetPlacement> entry : mPendingNativeWidgetUpdates.entrySet()) {
                     queueRunnable(() -> updateWidgetNative(entry.getKey(), entry.getValue()));
                 }
                 mPendingNativeWidgetUpdates.clear();
-            }, UPDATE_NATIVE_WIDGETS_DELAY, TimeUnit.MILLISECONDS);
+            }, mWindowMoveActive ? 0 : UPDATE_NATIVE_WIDGETS_DELAY);
         }
     }
 
@@ -1958,11 +1892,13 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
     @Override
     public void startWindowMove() {
         SettingsStore.getInstance(this).setHeadLockEnabled(false);
+        mWindowMoveActive = true;
         setLockMode(WidgetManagerDelegate.CONTROLLER_LOCK);
     }
 
     @Override
     public void finishWindowMove() {
+        mWindowMoveActive = false;
         setLockMode(WidgetManagerDelegate.NO_LOCK);
     }
 
@@ -2204,11 +2140,6 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
     }
 
     @Override
-    public boolean isPageZoomEnabled() {
-        return BuildConfig.ENABLE_PAGE_ZOOM;
-    }
-
-    @Override
     public void setLockMode(@LockMode int lockMode) {
         queueRunnable(() -> setLockEnabledNative(lockMode));
     }
@@ -2403,10 +2334,46 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
 
     @Keep
     @SuppressWarnings("unused")
-    private void changeWindowDistance(float aDelta) {
-        float increment = 0.05f;
-        float clamped = Math.max(0.0f, Math.min(mSettings.getWindowDistance() + (aDelta > 0 ? increment : -increment), 1.0f));
-        mSettings.setWindowDistance(clamped);
+    private void moveWindowDistance(float aMeters) {
+        // Accumulated rather than applied from the distance the grab started at, so
+        // that the clamping below cannot wind up: an absolute value keeps growing past
+        // the end of the range and then has to be unwound before the window moves
+        // again. Reversing is still exact, as the increments telescope.
+        float range = Math.abs(WidgetPlacement.floatDimension(this, R.dimen.window_world_z_max)
+                - WidgetPlacement.floatDimension(this, R.dimen.window_world_z_min));
+        if (range <= 0)
+            return;
+        float distance = mSettings.getWindowDistance() + (aMeters * WINDOW_MOVE_GAIN) / range;
+        mSettings.setWindowDistance(Math.max(0.0f, Math.min(distance, 1.0f)));
+    }
+
+    private boolean supportsCompositionLayers() {
+        assert(mMaxCompositionLayers.isPresent());
+        return mMaxCompositionLayers.getAsInt() > 1;
+    }
+
+    @Keep
+    @SuppressWarnings("unused")
+    private void onMaxCompositionLayersAvailable(int aNumLayers) {
+        assert(!mMaxCompositionLayers.isPresent());
+        mMaxCompositionLayers = OptionalInt.of(aNumLayers);
+        boolean supportsLayers = supportsCompositionLayers();
+        Log.i(LOGTAG, "Max composition layers: " + aNumLayers + " so " + (supportsLayers ? "enabling" : "disabling") + " layers support");
+        runOnUiThread(() -> {
+            for (CheckCompositionLayersCallback callback : mCompositionLayersPendingCallbacks) {
+                callback.onCompositionLayersSupport(supportsLayers);
+            }
+            mCompositionLayersPendingCallbacks.clear();
+        });
+    }
+
+    @Override
+    public void checkCompositionLayersSupported(@NonNull CheckCompositionLayersCallback callback) {
+        if (!mMaxCompositionLayers.isPresent()) {
+            mCompositionLayersPendingCallbacks.add(callback);
+            return;
+        }
+        callback.onCompositionLayersSupport(supportsCompositionLayers());
     }
 
     private native void addWidgetNative(int aHandle, WidgetPlacement aPlacement);
@@ -2434,7 +2401,6 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
     private native void runCallbackNative(long aCallback);
     private native void deleteCallbackNative(long aCallback);
     private native void setCylinderDensityNative(float aDensity);
-    private native void setCPULevelNative(@CPULevelFlags int aCPULevel);
     private native void setWebXRIntersitialStateNative(@WebXRInterstitialState int aState);
     private native void setIsServo(boolean aIsServo);
     private native void setPointerModeNative(@PointerMode int aMode);

@@ -16,8 +16,15 @@ public class SessionStateImpl implements WSessionState {
         return "{}";
     }
 
+    @Override
+    public String getCurrentUri() {
+        // TODO: this is required to implement session persistence.
+        return null;
+    }
+
     public static SessionStateImpl fromJson(String json) {
-        // TODO
-        return new SessionStateImpl();
+        // TODO: returning null drops the saved state instead of keeping a placeholder that would
+        // be written back as "{}" and break the Gecko backend when restoring.
+        return null;
     }
 }

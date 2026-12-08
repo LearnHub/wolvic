@@ -40,6 +40,8 @@ import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 
+import kotlin.Unit;
+import kotlinx.coroutines.Dispatchers;
 import mozilla.components.browser.state.state.BrowserState;
 import mozilla.components.feature.accounts.FxaCapability;
 import mozilla.components.feature.accounts.FxaWebChannelFeature;
@@ -54,7 +56,6 @@ public class SessionStore implements
         ComponentsAdapter.StoreUpdatesListener {
 
     private static final String LOGTAG = SystemUtils.createLogtag(SessionStore.class);
-    private static final int MAX_SESSIONS = 5;
 
     private static final List<Pair<String, String>> BUILTIN_WEB_EXTENSIONS = Arrays.asList(
             new Pair<>("fxr-webcompat_youtube@mozilla.org", "resource://android/assets/extensions/fxr_youtube/"),
@@ -75,13 +76,13 @@ public class SessionStore implements
     private Context mContext;
     private WRuntime mRuntime;
     private ArrayList<Session> mSessions;
+    private final SessionSuspender mSessionSuspender;
     private Session mActiveSession;
     private PermissionDelegate mPermissionDelegate;
     private BookmarksStore mBookmarksStore;
     private HistoryStore mHistoryStore;
     private WebAppsStore mWebAppStore;
     private Services mServices;
-    private boolean mSuspendPending;
     private TrackingProtectionStore mTrackingProtectionStore;
     private WolvicWebExtensionRuntime mWebExtensionRuntime;
     private FxaWebChannelFeature mWebChannelsFeature;
@@ -92,6 +93,7 @@ public class SessionStore implements
 
     private SessionStore() {
         mSessions = new ArrayList<>();
+        mSessionSuspender = new SessionSuspender(mSessions);
         mSessionChangeListeners = new LinkedHashSet<>();
     }
 
@@ -149,7 +151,9 @@ public class SessionStore implements
                 ComponentsAdapter.get().getStore(),
                 mServices.getAccountManager(),
                 mServices.getServerConfig(),
-                Collections.singleton(FxaCapability.CHOOSE_WHAT_TO_SYNC));
+                Collections.singleton(FxaCapability.CHOOSE_WHAT_TO_SYNC),
+                Dispatchers.getMain(),
+                command -> Unit.INSTANCE);
 
         mWebChannelsFeature.start();
 
@@ -289,15 +293,12 @@ public class SessionStore implements
         });
     }
 
-    public void suspendAllInactiveSessions() {
-        for (Session session: mSessions) {
-            if (!session.isActive()) {
-                session.suspend();
-            }
-        }
-        if (BuildConfig.DEBUG) {
-            mStoreSubscription.resume();
-        }
+    public void onTrimMemory(int level) {
+        mSessionSuspender.onTrimMemory(level);
+    }
+
+    void sessionActiveStateChanged() {
+        mMainExecutor.execute(mSessionSuspender::onActiveStateChanged);
     }
 
     public @Nullable Session getSession(String aId) {
@@ -333,39 +334,6 @@ public class SessionStore implements
         }
     }
 
-    private void limitInactiveSessions() {
-        Log.d(LOGTAG, "Limiting Inactive Sessions");
-        suspendAllInactiveSessions();
-        mSuspendPending = false;
-    }
-
-    void sessionActiveStateChanged() {
-        if (mSuspendPending) {
-            return;
-        }
-        int count = 0;
-        int activeCount = 0;
-        int inactiveCount = 0;
-        int suspendedCount = 0;
-        for(Session session: mSessions) {
-            if (session.getWSession() != null) {
-                count++;
-                if (session.isActive()) {
-                    activeCount++;
-                } else {
-                    inactiveCount++;
-                }
-            } else {
-                suspendedCount++;
-            }
-        }
-        if (count > MAX_SESSIONS) {
-            Log.d(LOGTAG, "Too many sessions. Active: " + activeCount + " Inactive: " + inactiveCount + " Suspended: " + suspendedCount);
-            mSuspendPending = true;
-            mMainExecutor.execute(this::limitInactiveSessions);
-        }
-    }
-
     public Session getActiveSession() {
         return mActiveSession;
     }
@@ -384,6 +352,14 @@ public class SessionStore implements
             return o2.getLastUse() == o1.getLastUse() ? 0 : 1;
         });
         return result;
+    }
+
+    public ArrayList<Session> getInactiveSessions(boolean aPrivateMode) {
+        ArrayList<Session> sessions = getSortedSessions(aPrivateMode);
+
+        sessions.removeIf(session -> session.isActive() || session.isWebExtensionSession());
+
+        return sessions;
     }
 
     public void setPermissionDelegate(PermissionDelegate delegate) {

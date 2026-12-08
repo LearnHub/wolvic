@@ -76,6 +76,8 @@ import com.igalia.wolvic.utils.ViewUtils;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URLConnection;
@@ -117,6 +119,11 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
     private final float MIN_SCALE = 0.5f;
     private final float DEFAULT_SCALE = 1.0f;
     private final float MAX_SCALE = 3.0f;
+    private final long FOCUS_ON_HOVER_DELAY_MS = 500;
+
+    public static final String BROWSER_FALLBACK_URL = "browser_fallback_url";
+    public static final String GOOGLE_PLAY_STORE = "play.google.com";
+    public static final String GOOGLE_PLAY_STORE_APP_DETAILS_PATH = "/store/apps/details";
 
     private Surface mSurface;
     private int mSurfaceWidth;
@@ -133,8 +140,7 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
     private ContextMenuWidget mContextMenu;
     private SelectionActionWidget mSelectionMenu;
     private OverlayContentWidget mPaymentHandler;
-    private int mWidthBackup;
-    private int mHeightBackup;
+    private SurfaceSizing mSizingBeforeVRVideo;
     private int mBorderWidth;
     private Runnable mFirstDrawCallback;
     private boolean mIsInVRVideoMode;
@@ -162,6 +168,11 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
     private SharedPreferences mPrefs;
     private DownloadsManager mDownloadsManager;
     private float mBrowserDensity;
+    private final Runnable focusOnHoverRunnable = () -> {
+        if (mHovered) {
+           focusWindow();
+        }
+    };
 
     public interface WindowListener {
         default void onFocusRequest(@NonNull WindowWidget aWindow) {}
@@ -369,10 +380,14 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
         super.onResume();
         if (isVisible() || mIsInVRVideoMode) {
             mSession.setActive(true);
-            if (!SettingsStore.getInstance(getContext()).getLayersEnabled() && !mSession.hasDisplay()) {
-                // Ensure the Display is correctly recreated.
-                // See: https://github.com/MozillaReality/FirefoxReality/issues/2880
-                callSurfaceChanged();
+            if (!mSession.hasDisplay()) {
+                mWidgetManager.checkCompositionLayersSupported((boolean enabled) -> {
+                    if (enabled) {
+                        // Ensure the Display is correctly recreated.
+                        // See: https://github.com/MozillaReality/FirefoxReality/issues/2880
+                        callSurfaceChanged();
+                    }
+                });
             }
         }
     }
@@ -424,12 +439,16 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
     }
 
     private void recreateWidgetSurfaceIfNeeded(float prevDensity) {
-        if (prevDensity != mWidgetPlacement.density || !SettingsStore.getInstance(getContext()).getLayersEnabled())
+        if (prevDensity != mWidgetPlacement.density)
             return;
 
-        // If the densities are the same updateWidget won't generate a new surface as the resulting
-        // texture sizes are equal. We need to force a new surface creation when using layers.
-        mWidgetManager.recreateWidgetSurface(this);
+        mWidgetManager.checkCompositionLayersSupported((boolean enabled) -> {
+            if (enabled) {
+                // If the densities are the same updateWidget won't generate a new surface as the resulting
+                // texture sizes are equal. We need to force a new surface creation when using layers.
+                mWidgetManager.recreateWidgetSurface(this);
+            }
+        });
     }
 
     private void setView(View view, boolean switchSurface,  @ViewBrightness int viewBrightness) {
@@ -654,14 +673,46 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
         callSurfaceChanged();
     }
 
+    /**
+     * How the window was being sized before entering VR video mode. Stores the placement dimensions
+     * in dp, and the density/textureScale pair that turns those dp into texture pixels. VR video
+     * must be played at 1:1 scale (as video size is specified in actual pixels) so we should
+     * restore these values when exiting the video VR mode.
+     */
+    private static class SurfaceSizing {
+        private final int mWidth;
+        private final int mHeight;
+        private final float mDensity;
+        private final float mTextureScale;
+
+        SurfaceSizing(int aWidth, int aHeight, @NonNull WidgetPlacement aPlacement) {
+            mWidth = aWidth;
+            mHeight = aHeight;
+            mDensity = aPlacement.density;
+            mTextureScale = aPlacement.textureScale;
+        }
+
+        void restore(@NonNull WidgetPlacement aPlacement) {
+            aPlacement.density = mDensity;
+            aPlacement.textureScale = mTextureScale;
+            aPlacement.width = mWidth;
+            aPlacement.height = mHeight;
+        }
+    }
+
     public void enableVRVideoMode(int aVideoWidth, int aVideoHeight, boolean aResetBorder) {
-        if (!mIsInVRVideoMode) {
-            mWidthBackup = mWidth;
-            mHeightBackup = mHeight;
+        final boolean enteringVRMode = !mIsInVRVideoMode;
+        if (enteringVRMode) {
+            mSizingBeforeVRVideo = new SurfaceSizing(mWidth, mHeight, mWidgetPlacement);
+            // From here on the placement holds video pixels, not dp, so the dp -> texture pixel
+            // conversion must not be applied to them.
+            mWidgetPlacement.density = 1.0f;
+            mWidgetPlacement.textureScale = 1.0f;
             mIsInVRVideoMode = true;
         }
         boolean borderChanged = aResetBorder && mBorderWidth > 0;
-        if (aVideoWidth == mWidth && aVideoHeight == mHeight && !borderChanged) {
+        // Never skip the first update: it is the one that propagates the scale change above.
+        if (!enteringVRMode && aVideoWidth == mWidth && aVideoHeight == mHeight && !borderChanged) {
             return;
         }
         if (aResetBorder) {
@@ -676,19 +727,17 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
     }
 
     public void disableVRVideoMode() {
-        if (!mIsInVRVideoMode || mWidthBackup == 0 || mHeightBackup == 0) {
+        if (!mIsInVRVideoMode) {
             return;
         }
         mIsInVRVideoMode = false;
 
+        final SurfaceSizing sizing = mSizingBeforeVRVideo;
+        mSizingBeforeVRVideo = null;
+        sizing.restore(mWidgetPlacement);
+
         // TODO: Fix the compositor to support correct border offset
-        int border = 0; // SettingsStore.getInstance(getContext()).getTransparentBorderWidth();
-        if (mWidthBackup == mWidth && mHeightBackup == mHeight && border == mBorderWidth) {
-            return;
-        }
-        mBorderWidth = border;
-        mWidgetPlacement.width = mWidthBackup;
-        mWidgetPlacement.height = mHeightBackup;
+        mBorderWidth = 0; // SettingsStore.getInstance(getContext()).getTransparentBorderWidth();
         mWidgetManager.updateWidget(this);
 
         mViewModel.setWidth(mWidgetPlacement.width);
@@ -848,8 +897,7 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
             }
             mSurfaceWidth = aWidth;
             mSurfaceHeight = aHeight;
-            mWidth = (int) (aWidth / getPlacement().textureScale);
-            mHeight = (int) (aHeight / getPlacement().textureScale);
+            updateWidthAndHeightFromSurface(aWidth, aHeight);
             mTexture = aTexture;
             aTexture.setDefaultBufferSize(aWidth, aHeight);
             mSurface = new Surface(aTexture);
@@ -865,8 +913,7 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
         } else {
             mSurfaceWidth = aWidth;
             mSurfaceHeight = aHeight;
-            mWidth = (int) (aWidth / getPlacement().textureScale);
-            mHeight = (int) (aHeight / getPlacement().textureScale);
+            updateWidthAndHeightFromSurface(aWidth, aHeight);
             mSurface = aSurface;
             mFirstDrawCallback = aFirstDrawCallback;
             if (mSurface != null) {
@@ -875,6 +922,15 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
                 mSession.surfaceDestroyed();
             }
         }
+    }
+
+    private void updateWidthAndHeightFromSurface(final int aSurfaceWidth, final int aSurfaceHeight) {
+        final float scale = getPlacement().density * getPlacement().textureScale;
+        if (scale <= 0) {
+            return;
+        }
+        mWidth = (int) (aSurfaceWidth / scale);
+        mHeight = (int) (aSurfaceHeight / scale);
     }
 
     private void callSurfaceChanged() {
@@ -892,8 +948,7 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
 
         mSurfaceWidth = aWidth;
         mSurfaceHeight = aHeight;
-        mWidth = (int) (aWidth / getPlacement().textureScale);
-        mHeight = (int) (aHeight / getPlacement().textureScale);
+        updateWidthAndHeightFromSurface(aWidth, aHeight);
         if (mTexture != null) {
             mTexture.setDefaultBufferSize(aWidth, aHeight);
         }
@@ -956,11 +1011,14 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
     public void handleHoverEvent(MotionEvent aEvent) {
         if (aEvent.getAction() == MotionEvent.ACTION_HOVER_ENTER) {
             mHovered = true;
-            if (SettingsStore.getInstance(getContext()).getWindowSelectionMethod() == SettingsStore.WINDOW_SELECTION_METHOD_HOVER)
-                focusWindow();
+            if (SettingsStore.getInstance(getContext()).getWindowSelectionMethod() == SettingsStore.WINDOW_SELECTION_METHOD_HOVER) {
+                // Do the focus switch after a delay to avoid too quick or involuntary focus changes.
+                postDelayed(focusOnHoverRunnable, FOCUS_ON_HOVER_DELAY_MS);
+            }
         } else if (aEvent.getAction() == MotionEvent.ACTION_HOVER_EXIT) {
             mHovered = false;
             updateBorder();
+            removeCallbacks(focusOnHoverRunnable);
         }
 
         if (!mActive
@@ -1800,6 +1858,20 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
         }
     }
 
+    // The body of the external responses MUST be consumed, otherwise the web engine could keep the underlying request alive,
+    // stalling any further requests to the same URI. In those cases in which we don't read the body till EOF we must explicitly
+    // close the stream to release the underlying resources.
+    private void closeWebResponseBodyInputStream(@Nullable InputStream stream) {
+        if (stream == null) {
+            return;
+        }
+        try {
+            stream.close();
+        } catch (IOException e) {
+            Log.w(LOGTAG, "Error closing the response body: " + e.getMessage());
+        }
+    }
+
     public void startDownload(@NonNull DownloadJob downloadJob, boolean showConfirmDialog) {
         if (showConfirmDialog) {
             // As of O, the prefixes are used in their standard meanings in the SI system, so kB = 1000 bytes, MB = 1,000,000 bytes, etc.
@@ -1817,6 +1889,9 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
                     .withCallback((index, isChecked) -> {
                             if (index == PromptDialogWidget.POSITIVE) {
                                 mDownloadsManager.startDownload(downloadJob);
+                            } else {
+                                // Nobody will read the response body, release it.
+                                closeWebResponseBodyInputStream(downloadJob.getInputStream());
                             }
                         })
                     .build()
@@ -1917,6 +1992,8 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
                 }
                 job = DownloadJob.fromUri(uri, webResponseInfo.headers(), webResponseInfo.body());
             } else {
+                // The system download manager requests the URI again, so we won't read the body of this response.
+                closeWebResponseBodyInputStream(webResponseInfo.body());
                 job = DownloadJob.fromUri(webResponseInfo.uri(), webResponseInfo.headers());
             }
             // Don't show the confirmation dialog when we are in WebXR, because it will not be visible.
@@ -1924,6 +2001,9 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
             startDownload(job, showConfirmDialog);
 
         } else {
+            // The file is opened by an external app, we won't read the body of this response.
+            closeWebResponseBodyInputStream(webResponseInfo.body());
+
             File file = new File(webResponseInfo.uri().substring("file://".length()));
             Uri contentUri = FileProvider.getUriForFile(
                     getContext(),
@@ -2196,10 +2276,10 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
             // The latter two indicate if the visited page is the *source*
             // of a redirect: it's redirecting to another page, because the
             // server returned an HTTP 3xy status code.
-            if ((flags & VISIT_REDIRECT_PERMANENT) != 0) {
+            if ((flags & VISIT_REDIRECT_SOURCE_PERMANENT) != 0) {
                 visitType = VisitType.REDIRECT_PERMANENT;
 
-            } else if ((flags & VISIT_REDIRECT_TEMPORARY) != 0) {
+            } else if ((flags & VISIT_REDIRECT_SOURCE) != 0) {
                 visitType = VisitType.REDIRECT_TEMPORARY;
 
             } else {
@@ -2381,6 +2461,13 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
 
     // ExternalRequestDelegate
 
+    private void showExternalRequestErrorDialog(@NonNull String url) {
+        mWidgetManager.getFocusedWindow().showAlert(
+                getResources().getString(R.string.external_open_uri_error_title),
+                getResources().getString(R.string.external_open_uri_error_bad_uri_body, url),
+                null);
+    }
+
     @Override
     public boolean onHandleExternalRequest(@NonNull String url) {
         URI uri;
@@ -2398,10 +2485,7 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
             try {
                 intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
             } catch (Exception ex) {
-                mWidgetManager.getFocusedWindow().showAlert(
-                        getResources().getString(R.string.external_open_uri_error_title),
-                        getResources().getString(R.string.external_open_uri_error_bad_uri_body, url),
-                        null);
+                showExternalRequestErrorDialog(url);
                 return false;
             }
 
@@ -2413,19 +2497,31 @@ public class WindowWidget extends UIWidget implements SessionChangeListener,
                 selector.setComponent(null);
             }
 
+            String fallbackUrl = intent.getStringExtra(BROWSER_FALLBACK_URL);
+            try {
+                Uri fallbackUri = Uri.parse(fallbackUrl);
+                // Intent fallback URL usually points to the Play Store when the intent is for an app that is not installed. In that case, we can try to extract the
+                // actual URL of the app from the fallback URL, so if the Play Store is not available, we can still try to open the URL in the browser.
+                if (fallbackUri.getHost().equals(GOOGLE_PLAY_STORE) && fallbackUri.getPath() != null && fallbackUri.getPath().startsWith(GOOGLE_PLAY_STORE_APP_DETAILS_PATH)) {
+                    fallbackUrl = fallbackUri.getQueryParameter("url");
+                }
+            } catch (Exception e) {
+                showExternalRequestErrorDialog(url);
+                return false;
+            }
+
             try {
                 getContext().startActivity(intent);
             } catch (ActivityNotFoundException ex) {
-                mWidgetManager.getFocusedWindow().showAlert(
-                        getResources().getString(R.string.external_open_uri_error_title),
-                        getResources().getString(R.string.external_open_uri_error_no_activity_body, url),
-                        null);
-                return false;
+                if (fallbackUrl != null && !fallbackUrl.isEmpty()) {
+                    mSession.loadUri(fallbackUrl, WSession.LOAD_FLAGS_EXTERNAL);
+                    return true;
+                } else {
+                    showExternalRequestErrorDialog(url);
+                    return false;
+                }
             } catch (SecurityException ex) {
-                mWidgetManager.getFocusedWindow().showAlert(
-                        getResources().getString(R.string.external_open_uri_error_title),
-                        getResources().getString(R.string.external_open_uri_error_security_exception_body, url),
-                        null);
+                showExternalRequestErrorDialog(url);
                 return false;
             }
 

@@ -18,7 +18,7 @@ on:
         description: 'JDK version'
         required: false
         type: string
-        default: "17"
+        default: "21"
       jdk_distribution:
         description: 'JDK distribution'
         required: false
@@ -28,7 +28,7 @@ on:
         description: 'Gradle version'
         required: false
         type: string
-        default: "8.9"
+        default: "8.13"
 
 jobs:
   build:

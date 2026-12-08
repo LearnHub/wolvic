@@ -53,12 +53,16 @@ struct VRVideo::State {
     window = aWindow;
     projection = aProjection;
     root = vrb::Transform::Create(create);
+
+    window->SetTextureAspectMode(getAspectModeForProjection(aWindow, projection));
+
     VRLayerSurfacePtr windowLayer = aWindow->GetLayer();
     if (windowLayer) {
       layerTextureBackup[0] = windowLayer->GetTextureRect(device::Eye::Left);
       layerTextureBackup[1] = windowLayer->GetTextureRect(device::Eye::Right);
       mWorldWidthBackup = windowLayer->GetWorldWidth();
       mWorlHeightBackup = windowLayer->GetWorldHeight();
+
       updateProjectionLayer();
     } else {
       updateProjection();
@@ -67,6 +71,40 @@ struct VRVideo::State {
     if (rightEye) {
       root->AddNode(rightEye);
     }
+  }
+
+  // Minimum aspect ratio of a full side by side video. The value lies between
+  // the widest half side by side frame of 21:9 (2.33) and two full 4:3 frames (2.67).
+  static constexpr float kFullSideBySideMinAspect = 2.6f;
+
+  // Maximum aspect ratio of a full top-bottom video. The value lies between
+  // two stacked full 21:9 frames (1.17) and the narrowest half top-bottom frame of 4:3 (1.33).
+  static constexpr float kFullTopBottomMaxAspect = 1.2f;
+
+  static Widget::TextureAspectMode getAspectModeForProjection(const WidgetPtr& aWindow, const VRVideoProjection aProjection) {
+    if (aProjection != VRVideoProjection::VIDEO_PROJECTION_3D_SIDE_BY_SIDE && aProjection != VRVideoProjection::VIDEO_PROJECTION_3D_TOP_BOTTOM) {
+      return Widget::TextureAspectMode::None;
+    }
+
+    int32_t width, height;
+
+    aWindow->GetSurfaceTextureSize(width, height);
+
+    if (width <= 0 || height <= 0) {
+      return Widget::TextureAspectMode::None;
+    }
+
+    const float aspect = (float)width / (float)height;
+
+    if (aProjection == VRVideoProjection::VIDEO_PROJECTION_3D_SIDE_BY_SIDE && aspect >= kFullSideBySideMinAspect) {
+      return Widget::TextureAspectMode::HalfWidth;
+    }
+
+    if (aProjection == VRVideoProjection::VIDEO_PROJECTION_3D_TOP_BOTTOM && aspect <= kFullTopBottomMaxAspect) {
+      return Widget::TextureAspectMode::HalfHeight;
+    }
+
+    return Widget::TextureAspectMode::None;
   }
 
   void updateProjection() {
@@ -85,6 +123,10 @@ struct VRVideo::State {
       case VRVideoProjection::VIDEO_PROJECTION_360_STEREO:
         leftEye = createSphereProjection(false, device::EyeRect(0.0f, 0.5f, 1.0f, 0.5f));
         rightEye = createSphereProjection(false, device::EyeRect(0.0f, 0.0f, 1.0f, 0.5f));
+        break;
+      case VRVideoProjection::VIDEO_PROJECTION_360_STEREO_LEFT_RIGHT:
+        leftEye = createSphereProjection(false, device::EyeRect(0.0f, 0.0f, 0.5f, 1.0f));
+        rightEye = createSphereProjection(false, device::EyeRect(0.5f, 0.0f, 0.5f, 1.0f));
         break;
       case VRVideoProjection::VIDEO_PROJECTION_180:
         leftEye = createSphereProjection(true, device::EyeRect(0.0f, 0.0f, 1.0f, 1.0f));
@@ -113,6 +155,9 @@ struct VRVideo::State {
         break;
       case VRVideoProjection::VIDEO_PROJECTION_360_STEREO:
         create360StereoProjectionLayer();
+        break;
+      case VRVideoProjection::VIDEO_PROJECTION_360_STEREO_LEFT_RIGHT:
+        create360LRProjectionLayer();
         break;
       case VRVideoProjection::VIDEO_PROJECTION_180:
         create180ProjectionLayer();
@@ -229,6 +274,30 @@ struct VRVideo::State {
     rightTransform.ScaleInPlace(vrb::Vector(1.0f, 0.5f, 1.0f));
     equirect->SetUVTransform(device::Eye::Right, rightTransform);
 
+    equirect->SetUseSameLayerForBothEyes(false);
+
+    leftEye = vrb::Toggle::Create(create);
+    leftEye->AddNode(VRLayerNode::Create(create, equirect));
+    rightEye = vrb::Toggle::Create(create);
+    rightEye->AddNode(VRLayerNode::Create(create, equirect));
+  }
+
+  void create360LRProjectionLayer() {
+    vrb::CreationContextPtr create = context.lock();
+    DeviceDelegatePtr device = deviceWeak.lock();
+    VRLayerEquirectPtr equirect = device->CreateLayerEquirect(window->GetLayer());
+    layer = equirect;
+
+    vrb::Matrix leftTransform = vrb::Matrix::Identity();
+    leftTransform.ScaleInPlace(vrb::Vector(0.5f, 1.0f, 1.0f));
+    equirect->SetUVTransform(device::Eye::Left, leftTransform);
+
+    vrb::Matrix rightTransform = vrb::Matrix::Position(vrb::Vector(0.5f, 0.0f, 0.0f));
+    rightTransform.ScaleInPlace(vrb::Vector(0.5f, 1.0f, 1.0f));
+    equirect->SetUVTransform(device::Eye::Right, rightTransform);
+
+    equirect->SetUseSameLayerForBothEyes(false);
+
     leftEye = vrb::Toggle::Create(create);
     leftEye->AddNode(VRLayerNode::Create(create, equirect));
     rightEye = vrb::Toggle::Create(create);
@@ -254,6 +323,7 @@ struct VRVideo::State {
 
     vrb::Matrix uvTransform = vrb::Matrix::Identity();
     uvTransform.ScaleInPlace(vrb::Vector(2.0f, 1.0f, 1.0f));
+    uvTransform.TranslateInPlace(vrb::Vector(-0.5f, 0.0f, 0.0f));
 
     equirect->SetUVTransform(device::Eye::Left, uvTransform);
     equirect->SetUVTransform(device::Eye::Right, uvTransform);
@@ -304,9 +374,12 @@ struct VRVideo::State {
 
     vrb::Matrix uvTransform = vrb::Matrix::Identity();
     uvTransform.ScaleInPlace(vrb::Vector(2.0f, 0.5f, 1.0f));
+    uvTransform.TranslateInPlace(vrb::Vector(-0.5f, 0.0f, 0.0f));
     equirect->SetUVTransform(device::Eye::Left, uvTransform);
     uvTransform.TranslateInPlace(vrb::Vector(0.0f, 0.5f, 0.0f));
     equirect->SetUVTransform(device::Eye::Right, uvTransform);
+
+    equirect->SetUseSameLayerForBothEyes(false);
 
     leftEye = create180LayerToggle(equirect);
     rightEye = create180LayerToggle(equirect);
@@ -385,6 +458,8 @@ VRVideo::Exit() {
     DeviceDelegatePtr device = m.deviceWeak.lock();
     device->DeleteLayer(m.layer);
   }
+
+  m.window->SetTextureAspectMode(Widget::TextureAspectMode::None);
 }
 
 void

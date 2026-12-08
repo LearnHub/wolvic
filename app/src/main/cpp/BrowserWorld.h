@@ -77,7 +77,6 @@ public:
   enum class WebXRInterstialState { FORCED, ALLOW_DISMISS, HIDDEN };
   void SetWebXRInterstitalState(const WebXRInterstialState aState);
   void SetIsServo(const bool aIsServo);
-  void SetCPULevel(const device::CPULevel aLevel);
   void SetPointerMode(crow::DeviceDelegate::PointerMode);
   void SetHandTrackingEnabled(bool);
   void SetPoseOverrive(bool value);
@@ -105,7 +104,7 @@ private:
   void ProcessOVRPlatformEvents();
 #endif
   vrb::Matrix GetActiveControllerOrientation() const;
-  void ThrottledWindowDistanceComputation(const vrb::Matrix& reorientTransform);
+  void ThrottledWindowDistanceComputation(const vrb::Matrix& controllerTransform);
   State& m;
   BrowserWorld() = delete;
   VRB_NO_DEFAULTS(BrowserWorld)

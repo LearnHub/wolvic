@@ -24,6 +24,7 @@ import com.igalia.wolvic.browser.api.WSessionSettings;
 import com.igalia.wolvic.browser.api.WSessionState;
 import com.igalia.wolvic.browser.api.WTextInput;
 import com.igalia.wolvic.browser.api.WWebResponse;
+import org.chromium.content_public.browser.Visibility;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.wolvic.DownloadManagerBridge;
 import org.chromium.wolvic.PasswordForm;
@@ -114,7 +115,9 @@ public class SessionImpl implements WSession, DownloadManagerBridge.Delegate {
         @Override
         public void onReady() {
             assert mTab == null;
-            mTab = new TabImpl(mRuntime.getContainerView().getContext(), SessionImpl.this, mWebContents);
+            mTab = new TabImpl(
+                    mRuntime.getContainerView().getContext(), SessionImpl.this, mWebContents);
+            mSettings.setWebContents(mTab.getWebContents());
             final WebContents wc = mTab.getActiveWebContents();
             if (wc != null) {
                 new WebContentsObserver(wc)
@@ -175,7 +178,6 @@ public class SessionImpl implements WSession, DownloadManagerBridge.Delegate {
                     }
                 };
             }
-            
             if (mGetSessionFinderCallback != null) {
                 createSessionFinderIfNeeded();
                 mGetSessionFinderCallback.onFinderAvailable(mSessionFinder);
@@ -236,9 +238,9 @@ public class SessionImpl implements WSession, DownloadManagerBridge.Delegate {
         assert mTab.getActiveWebContents() != null;
         WebContents webContents = mTab.getActiveWebContents();
         if (active) {
-            webContents.onShow();
+            webContents.updateWebContentsVisibility(Visibility.VISIBLE);
         } else {
-            webContents.onHide();
+            webContents.updateWebContentsVisibility(Visibility.HIDDEN);
             webContents.suspendAllMediaPlayers();
         }
         webContents.setAudioMuted(!active);
@@ -266,6 +268,7 @@ public class SessionImpl implements WSession, DownloadManagerBridge.Delegate {
     @Override
     public void close() {
         mRuntime.unregisterCallback(mReadyCallback);
+        mSettings.setWebContents(null);
         mTab.destroy();
         mTab = null;
     }

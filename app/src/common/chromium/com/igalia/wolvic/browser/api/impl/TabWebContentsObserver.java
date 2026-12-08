@@ -10,9 +10,13 @@ import com.igalia.wolvic.browser.api.WSession;
 import com.igalia.wolvic.browser.api.WWebRequestError;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.TerminationStatus;
+import org.chromium.base.task.PostTask;
+import org.chromium.base.task.TaskTraits;
 import org.chromium.components.embedder_support.view.ContentView;
 import org.chromium.content_public.browser.LifecycleState;
 import org.chromium.content_public.browser.LoadUrlParams;
+import org.chromium.content_public.browser.MediaSession;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.WebContentsObserver;
@@ -49,6 +53,15 @@ public class TabWebContentsObserver extends WebContentsObserver {
     }
 
     @Override
+    public void primaryMainFrameRenderProcessGone(@TerminationStatus int terminationStatus) {
+        @Nullable WSession.ContentDelegate delegate = mSession.getContentDelegate();
+
+        if (delegate != null) {
+            PostTask.postTask(TaskTraits.UI_DEFAULT, () -> delegate.onKill(mSession));
+        }
+    }
+
+    @Override
     public void didRedirectNavigation(NavigationHandle navigationHandle) {
         dispatchCanGoBackOrForward();
     }
@@ -62,6 +75,36 @@ public class TabWebContentsObserver extends WebContentsObserver {
     @Override
     public void didStartNavigationInPrimaryMainFrame(NavigationHandle navigationHandle) {
         super.didStartNavigationInPrimaryMainFrame(navigationHandle);
+
+        // Rewrite mobile YouTube watch URLs to their desktop variant before the request
+        // is initiated. The load is deferred because starting a navigation synchronously
+        // from a navigation callback can corrupt the native navigation objects (same
+        // reason onCreateNewWindow/closeContents post their work).
+        // History navigations are left alone: rewriting them would cancel the navigation
+        // and load the desktop URL as a new entry, so going back would never get past it.
+        // Same document navigations are only rewritten when they need it, see
+        // YoutubeUrlHelper.needsRewriteInSameDocument(): the rewrite turns them into a full
+        // load.
+        GURL url = navigationHandle.getUrl();
+        boolean mayRewrite = !navigationHandle.isHistory()
+                && (!navigationHandle.isSameDocument()
+                        || YoutubeUrlHelper.needsRewriteInSameDocument(url));
+        String rewrittenUrl = mayRewrite
+                ? YoutubeUrlHelper.maybeRewriteYoutubeURL(url) : url.getSpec();
+        if (!url.getSpec().equals(rewrittenUrl)) {
+            WebContents webContents = getWebContents();
+            if (webContents != null) {
+                boolean replaceCurrentEntry = navigationHandle.isSameDocument();
+                PostTask.postDelayedTask(TaskTraits.UI_DEFAULT, () -> {
+                    if (!webContents.isDestroyed()) {
+                        LoadUrlParams params = new LoadUrlParams(rewrittenUrl);
+                        params.setShouldReplaceCurrentEntry(replaceCurrentEntry);
+                        webContents.getNavigationController().loadUrl(params);
+                    }
+                }, 0);
+            }
+            return;
+        }
 
         WSession.NavigationDelegate delegate = mSession.getNavigationDelegate();
         if (delegate == null)
@@ -82,8 +125,8 @@ public class TabWebContentsObserver extends WebContentsObserver {
         if (navigationHandle.isRedirect()) {
             int statusCode = navigationHandle.httpStatusCode();
             flags |= (statusCode == 301 || statusCode == 308) ?
-                    WSession.HistoryDelegate.VISIT_REDIRECT_SOURCE_PERMANENT :
-                    WSession.HistoryDelegate.VISIT_REDIRECT_SOURCE;
+                    WSession.HistoryDelegate.VISIT_REDIRECT_PERMANENT :
+                    WSession.HistoryDelegate.VISIT_REDIRECT_TEMPORARY;
         }
         if (navigationHandle.isErrorPage())
             flags |= WSession.HistoryDelegate.VISIT_UNRECOVERABLE_ERROR;
@@ -102,12 +145,19 @@ public class TabWebContentsObserver extends WebContentsObserver {
         if (navigationDelegate == null)
             return;
 
+        // A navigation that did not commit (a download, a 204, one that was replaced...) leaves the
+        // document, and so the location, untouched.
+        if (!navigationHandle.hasCommitted())
+            return;
+
+        // Error pages (including chrome://newtab) are still location changes.
+        navigationDelegate.onLocationChange(mSession, navigationHandle.getUrl().getSpec());
+
         if (navigationHandle.isErrorPage()) {
             didFailLoad(true, navigationHandle.errorCode(), navigationHandle.getUrl(), 0);
             return;
         }
 
-        navigationDelegate.onLocationChange(mSession, navigationHandle.getUrl().getSpec());
         WSession.HistoryDelegate historyDelegate = mSession.getHistoryDelegate();
         if (historyDelegate != null) {
             historyDelegate.onVisited(mSession, navigationHandle.getUrl().getSpec(), navigationHandle.getReferrerUrl().getSpec(), toWSessionOnVisitedFlags(navigationHandle));
@@ -130,7 +180,7 @@ public class TabWebContentsObserver extends WebContentsObserver {
             return;
         }
 
-        Context context = mWebContents.get().getTopLevelNativeWindow().getContext().get();
+        Context context = getWebContents().getTopLevelNativeWindow().getContext().get();
         PaymentRequestUI paymentHandler = new PaymentRequestUI(context, newWebContents, null);
         final TabCompositorView compositorView = paymentHandler.getCompositorView();
         assert newWebContents.getViewAndroidDelegate() != null
@@ -154,16 +204,16 @@ public class TabWebContentsObserver extends WebContentsObserver {
         // Show Compositor View after attaching to the parent view.
         compositorView.setCurrentWebContents(newWebContents);
 
-        mPaymentWebContentsObserver = new WebContentsObserver(newWebContents) {
+        mPaymentWebContentsObserver = new WebContentsObserver() {
             @Override
-            public void destroy() {
+            public void webContentsDestroyed() {
                 mSession.releaseOverlayDisplay(compositorView);
                 mTab.setPaymentWebContents(null, null, null);
 
                 contentDelegate.onHidePaymentHandler(mSession);
-                newWebContents.removeObserver(this);
             }
         };
+        mPaymentWebContentsObserver.observe(newWebContents);
     }
 
     @Override
@@ -201,7 +251,7 @@ public class TabWebContentsObserver extends WebContentsObserver {
     private void dispatchCanGoBackOrForward() {
         @Nullable WSession.NavigationDelegate delegate = mSession.getNavigationDelegate();
         if (delegate != null) {
-            WebContents webContents = mWebContents.get();
+            WebContents webContents = getWebContents();
             if (webContents == null)
                 return;
 
@@ -229,5 +279,10 @@ public class TabWebContentsObserver extends WebContentsObserver {
     @Override
     public void hasEffectivelyFullscreenVideoChange(boolean isFullscreen) {
         mSession.getTab().onMediaFullscreen(isFullscreen);
+    }
+
+    @Override
+    public void mediaSessionCreated(MediaSession mediaSession) {
+        mTab.createMediaSessionObserver(mediaSession);
     }
 }

@@ -88,7 +88,6 @@ public:
   virtual int32_t GetControllerModelCount() const = 0;
   virtual const std::string GetControllerModelName(const int32_t aModelIndex) const { return nullptr; };
   virtual bool IsPositionTrackingSupported() const { return false; };
-  virtual void SetCPULevel(const device::CPULevel aLevel) {};
   virtual void ProcessEvents() = 0;
   virtual bool SupportsFramePrediction(FramePrediction aPrediction) const {
     return aPrediction == FramePrediction::NO_FRAME_AHEAD;
@@ -142,6 +141,7 @@ public:
   virtual float GetSelectThreshold(int32_t controllerIndex) { return 1.f; };
   virtual void Pause() {};
   virtual void Resume() {};
+  virtual unsigned MaxCompositionLayers() const { return 1; }
 
 protected:
   DeviceDelegate() {}

@@ -56,6 +56,27 @@ public class HVRTelemetry implements ITelemetry {
         }
     }
 
+    @Override
+    public void timedEvent(String name, long durationMillis, Bundle bundle) {
+        // HiAnalytics has no notion of a timed span, so report the duration as an attribute on a regular event.
+        if (bundle == null) {
+            bundle = new Bundle();
+        }
+        bundle.putLong("durationMillis", durationMillis);
+        customEvent(name, bundle);
+    }
+
+    @Override
+    public void count(String name, Bundle bundle) {
+        // HiAnalytics has no separate metric/event channels, so both map to onEvent.
+        customEvent(name, bundle != null ? bundle : new Bundle());
+    }
+
+    @Override
+    public void event(String name, Bundle bundle) {
+        customEvent(name, bundle != null ? bundle : new Bundle());
+    }
+
     private Context mContext;
     private HiAnalyticsInstance mService;
 }

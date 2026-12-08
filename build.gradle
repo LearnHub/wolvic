@@ -3,7 +3,6 @@
 buildscript {
     dependencies {
         classpath libs.agp
-        classpath libs.r8
         classpath libs.kotlin.plugin
         classpath libs.huawei.agconnect.agcp
 
@@ -13,16 +12,16 @@ buildscript {
     repositories {
         google()
         mavenCentral()
-        maven { url 'https://developer.huawei.com/repo/' }
+        maven { url = 'https://developer.huawei.com/repo/' }
     }
 }
 
 allprojects {
     repositories {
         google()
-        maven { url 'https://maven.mozilla.org/maven2' }
-        maven { url 'https://developer.huawei.com/repo/' }
-        maven { url 'https://storage.googleapis.com/r8-releases/raw' }
+        maven { url = 'https://maven.mozilla.org/maven2' }
+        maven { url = 'https://developer.huawei.com/repo/' }
+        maven { url = 'https://storage.googleapis.com/r8-releases/raw' }
     }
 }
 

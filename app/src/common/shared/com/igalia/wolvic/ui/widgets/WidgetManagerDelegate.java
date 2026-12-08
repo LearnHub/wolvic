@@ -39,6 +39,10 @@ public interface WidgetManagerDelegate {
         void onEyeTrackingPermissionRequest(boolean aPermissionGranted);
     }
 
+    interface CheckCompositionLayersCallback {
+        void onCompositionLayersSupport(boolean aSupported);
+    }
+
     float DEFAULT_DIM_BRIGHTNESS = 0.25f;
     float DEFAULT_NO_DIM_BRIGHTNESS = 1.0f;
 
@@ -48,11 +52,6 @@ public interface WidgetManagerDelegate {
     public static final int WIDGET_MOVE_BEHAVIOUR_GENERAL = 0;
     public static final int WIDGET_MOVE_BEHAVIOUR_KEYBOARD = 1;
     public static final int WIDGET_MOVE_BEHAVIOUR_WINDOW = 2;
-
-    @IntDef(value = { CPU_LEVEL_NORMAL, CPU_LEVEL_HIGH})
-    @interface CPULevelFlags {}
-    int CPU_LEVEL_NORMAL = 0;
-    int CPU_LEVEL_HIGH = 1;
 
     @IntDef(value = { WEBXR_INTERSTITIAL_FORCED, WEBXR_INTERSTITIAL_ALLOW_DISMISS, WEBXR_INTERSTITIAL_HIDDEN})
     @interface WebXRInterstitialState {}
@@ -110,7 +109,6 @@ public interface WidgetManagerDelegate {
     void togglePassthrough();
     boolean isPassthroughEnabled();
     boolean isPassthroughSupported();
-    boolean isPageZoomEnabled();
     void setLockMode(@LockMode int lockMode);
     void recenterUIYaw(@YawTarget int target);
     void setCylinderDensity(float aDensity);
@@ -152,5 +150,5 @@ public interface WidgetManagerDelegate {
     boolean isEyeTrackingSupported();
     boolean isHandTrackingSupported();
     boolean areControllersAvailable();
-
+    void checkCompositionLayersSupported(@NonNull CheckCompositionLayersCallback callback);
 }

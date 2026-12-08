@@ -98,17 +98,6 @@ public class HVRSpeechRecognizer implements SpeechRecognizer, MLAsrListener {
     }
 
     @Override
-    public boolean shouldDisplayStoreDataPrompt() {
-        return false;
-    }
-
-
-    @Override
-    public boolean isSpeechError(int code) {
-        return true;
-    }
-
-    @Override
     public List<String> getSupportedLanguages() {
         return mSupportedLanguages;
     }

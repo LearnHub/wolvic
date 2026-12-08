@@ -15,6 +15,7 @@ import androidx.preference.PreferenceManager;
 
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.Surface;
 import android.view.inputmethod.CursorAnchorInfo;
@@ -89,6 +90,10 @@ public class Session implements WContentBlocking.Delegate, WSession.NavigationDe
     private transient CopyOnWriteArrayList<DrmStateChangedListener> mDrmStateStateListeners;
 
     private SessionState mState;
+    // Monotonic start time of the in-flight page load, or 0 if none. Used to
+    // report page-load duration telemetry; per-Session so concurrent loads in
+    // different windows are measured independently.
+    private transient long mPageLoadStartMs;
     private transient CopyOnWriteArrayList<Runnable> mQueuedCalls = new CopyOnWriteArrayList<>();
     private transient WSession.PermissionDelegate mPermissionDelegate;
     private transient WSession.PromptDelegate mPromptDelegate;
@@ -539,6 +544,9 @@ public class Session implements WContentBlocking.Delegate, WSession.NavigationDe
             mState.mSession.restoreState(mState.mSessionState);
             if (mState.mUri != null && mState.mUri.contains(".youtube.com")) {
                 mState.mSession.loadUri(mState.mUri, WSession.LOAD_FLAGS_REPLACE_HISTORY);
+            } else if (mState.isSessionStateOutdated()) {
+                // Go to the last visited page on top of the restored history.
+                mState.mSession.loadUri(mState.mUri);
             }
         } else if (mState.mUri != null) {
             mState.mSession.loadUri(mState.mUri);
@@ -664,7 +672,7 @@ public class Session implements WContentBlocking.Delegate, WSession.NavigationDe
         // FIXME: calling acquireDisplay() is not well supported in the Chromium backend because
         // that method incorrectly does some extra work handling widgets. Disable the bitmap
         // capture in the meantime (it was not working anyway yet).
-        if (mState.mSession == null || !mFirstContentfulPaint || BuildConfig.FLAVOR_backend == "chromium") {
+        if (mState.mSession == null || !mFirstContentfulPaint || BuildConfig.FLAVOR_backend.equals("chromium")) {
             return CompletableFuture.completedFuture(null);
         }
         Surface captureSurface = BitmapCache.getInstance(mContext).acquireCaptureSurface(displayWidth, displayHeight);
@@ -1256,7 +1264,7 @@ public class Session implements WContentBlocking.Delegate, WSession.NavigationDe
         }
         Log.d(LOGTAG, "Session onPageStart");
         mState.mIsLoading = true;
-        TelemetryService.startPageLoadTime(aUri);
+        mPageLoadStartMs = SystemClock.uptimeMillis();
 
         setWebXRState(SessionState.WEBXR_UNUSED);
         for (WSession.ProgressDelegate listener : mProgressListeners) {
@@ -1271,9 +1279,10 @@ public class Session implements WContentBlocking.Delegate, WSession.NavigationDe
         }
         Log.d(LOGTAG, "Session onPageStop");
         mState.mIsLoading = false;
-        if (!SessionUtils.isLocalizedContent(mState.mUri)) {
-            TelemetryService.stopPageLoadTimeWithURI(mState.mUri);
+        if (mPageLoadStartMs > 0 && !SessionUtils.isLocalizedContent(mState.mUri)) {
+            TelemetryService.pageLoadTime(SystemClock.uptimeMillis() - mPageLoadStartMs);
         }
+        mPageLoadStartMs = 0;
 
         for (WSession.ProgressDelegate listener : mProgressListeners) {
             listener.onPageStop(aSession, b);
@@ -1347,14 +1356,24 @@ public class Session implements WContentBlocking.Delegate, WSession.NavigationDe
 
     @Override
     public void onCrash(@NonNull WSession session) {
-        Log.e(LOGTAG,"Child crashed. Recreating session");
-        recreateSession();
+        Log.e(LOGTAG, "Child crashed");
+
+        handleContentProcessGone();
     }
 
     @Override
     public void onKill(@NonNull WSession session) {
-        Log.e(LOGTAG,"Child killed. Recreating session");
-        recreateSession();
+        Log.e(LOGTAG, "Child killed");
+
+        handleContentProcessGone();
+    }
+
+    private void handleContentProcessGone() {
+        if (isActive()) {
+            recreateSession();
+        } else {
+            suspend();
+        }
     }
 
     @Override

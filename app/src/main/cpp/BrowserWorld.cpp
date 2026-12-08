@@ -214,7 +214,7 @@ struct BrowserWorld::State {
   double lastBatteryLevelUpdate = -1.0;
   bool reorientRequested = false;
   LockMode lockMode = LockMode::NO_LOCK;
-  std::optional<vrb::Vector> lockModeLastPosition;
+  std::optional<float> windowMoveLastExtension;
 #if HVR
   bool wasButtonAppPressed = false;
 #elif defined(OCULUSVR) && defined(STORE_BUILD)
@@ -222,9 +222,10 @@ struct BrowserWorld::State {
 #endif
   TrackedKeyboardRendererPtr trackedKeyboardRenderer;
   float selectThreshold;
-  std::optional<vrb::Quaternion> prevReorient;
+  std::optional<vrb::Quaternion> windowMoveStartOrientation;
+  std::optional<vrb::Quaternion> windowMoveAnchorRotation;
+  std::optional<vrb::Quaternion> previousWindowRotation;
   std::chrono::steady_clock::time_point lastTimeWindowDistanceComputation;
-  std::optional<vrb::Matrix> navigationBarToWindowTransform;
 
   State() : paused(true), glInitialized(false), modelsLoaded(false), env(nullptr), cylinderDensity(0.0f), nearClip(0.1f),
             farClip(300.0f), activity(nullptr), windowsInitialized(false), exitImmersiveRequested(false), loaderDelay(0) {
@@ -533,7 +534,8 @@ BrowserWorld::State::UpdateControllers(bool& aRelayoutWidgets) {
     }
 
     if (controller.pointer) {
-      controller.pointer->SetVisible(hitWidget.get() != nullptr && controller.hasAim);
+      const bool isMovingWindow = lockMode == LockMode::CONTROLLER;
+      controller.pointer->SetVisible(!isMovingWindow && hitWidget.get() != nullptr && controller.hasAim);
       controller.pointer->SetHitWidget(hitWidget);
       if (hitWidget && controller.hasAim) {
         vrb::Matrix translation = vrb::Matrix::Translation(hitPoint);
@@ -948,6 +950,7 @@ BrowserWorld::RegisterDeviceDelegate(DeviceDelegatePtr aDelegate) {
     m.device->SetControllerDelegate(delegate);
     m.device->SetReorientClient(this);
     m.gestures = m.device->GetGestureDelegate();
+    VRBrowser::OnMaxCompositionLayersAvailable(m.device->MaxCompositionLayers());
   } else if (previousDevice) {
     m.leftCamera = m.rightCamera = nullptr;
     m.controllers->Reset();
@@ -1144,6 +1147,10 @@ BrowserWorld::ProcessOVRPlatformEvents() {
           ovrPlatformInitializeResult result = ovr_PlatformInitialize_GetResult(handle);
           if (result == ovrPlatformInitialize_Success) {
             VRB_DEBUG("OVR Platform initialized");
+            // The platform is now fully initialized, so it is safe to run the entitlement
+            // check (Meta's entitlement best practices recommend issuing it from the init
+            // completion callback rather than eagerly right after requesting async init).
+            ovr_Entitlement_GetIsViewerEntitled();
           } else {
             VRB_ERROR("OVR Platform initialization failed: %s", ovrPlatformInitializeResult_ToString(result));
             VRBrowser::HaltActivity(0);
@@ -1170,37 +1177,41 @@ BrowserWorld::ProcessOVRPlatformEvents() {
 vrb::Matrix
 BrowserWorld::GetActiveControllerOrientation() const {
   for (Controller& controller: m.controllers->GetControllers()) {
-    if (controller.enabled)
+    if (controller.focused)
       return controller.transform->GetTransform();
   }
   return vrb::Matrix::Identity();
 }
 
 void
-BrowserWorld::ThrottledWindowDistanceComputation(const vrb::Matrix& reorientTransform) {
-    const float kThrottleMs = 100;
-    const float kDirectionTolerance = 0.75f;
+BrowserWorld::ThrottledWindowDistanceComputation(const vrb::Matrix& controllerTransform) {
+    // Minimum time between distance updates (ms). 0 means every frame.
+    const float kThrottleMs = 16.0f;
     auto now = std::chrono::steady_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(now - m.lastTimeWindowDistanceComputation).count();
     if (duration < kThrottleMs)
         return;
+    m.lastTimeWindowDistanceComputation = now;
 
-    auto currentPosition = reorientTransform.GetTranslation();
-    if (!m.lockModeLastPosition) {
-        m.lockModeLastPosition = currentPosition;
+    // Measure how far the controller is held out from the user: from the head, so that
+    // swinging the arm around to rotate the window hardly counts as pushing, and in the
+    // horizontal plane, so that raising or lowering the hand does not count at all. The
+    // controller's own axes are no use for this, as it reports the grip pose, which is
+    // tilted away from the direction the controller points.
+    auto toController = controllerTransform.GetTranslation() - m.device->GetHeadTransform().GetTranslation();
+    auto extension = vrb::Vector(toController.x(), 0.0f, toController.z()).Magnitude();
+
+    if (!m.windowMoveLastExtension) {
+        m.windowMoveLastExtension = extension;
         return;
     }
 
-    auto didMoveSignificantly = (currentPosition - *m.lockModeLastPosition).Magnitude() > 0.01f;
-    if (!didMoveSignificantly)
-        return;
-
-    auto forward = reorientTransform.MultiplyDirection(vrb::Vector(0.0f, 0.0f, -1.0f)).Normalize();
-    auto directionOfMovement = (currentPosition - *m.lockModeLastPosition).Normalize();
-    auto dotProduct = directionOfMovement.Dot(forward);
-    if (abs(dotProduct) > kDirectionTolerance)
-      VRBrowser::ChangeWindowDistance(dotProduct);
-    m.lockModeLastPosition = currentPosition;
+    // Report the change since the previous tick rather than since the grab started. An
+    // absolute measurement winds up past the ends of the range: once the distance
+    // clamps, every bit of further travel has to be unwound before the window moves
+    // again, which leaves the gesture looking dead once the arm has covered any ground.
+    VRBrowser::MoveWindowDistance(extension - *m.windowMoveLastExtension);
+    m.windowMoveLastExtension = extension;
 }
 
 void
@@ -1262,30 +1273,42 @@ BrowserWorld::StartFrame() {
     if (m.lockMode != LockMode::NO_LOCK) {
       OnReorient();
       auto reorientTransform = m.lockMode == LockMode::HEAD ? m.device->GetHeadTransform() : GetActiveControllerOrientation();
-      // Interpolate consecutive rotations to enable smooth window movements.
       if (m.lockMode == LockMode::CONTROLLER) {
-        if (!m.navigationBarToWindowTransform) {
-            // Users click on move bar to reorient the window, but the reorient code operates
-            // on the window so there is a mismatch there which causes an initial pitch down move
-            // when the move bar is grabbed.
-            // FIXME: this is ad-hoc and should be replaced with a proper solution.
-            vrb::Quaternion rotation;
-            rotation.SetFromEulerAngles(M_PI_4 / 2.35, 0, 0);
-            m.navigationBarToWindowTransform = vrb::Matrix::Rotation(rotation);
-        }
-        if (m.prevReorient) {
-          Quaternion reorientQuaternion(reorientTransform);
-          m.prevReorient = vrb::Quaternion::Slerp(*m.prevReorient, reorientQuaternion, 0.1f);
-          auto translation = reorientTransform.GetTranslation();
-          reorientTransform = vrb::Matrix::Rotation(m.prevReorient->Conjugate());
-          reorientTransform = reorientTransform.PostMultiply(*m.navigationBarToWindowTransform);
-          reorientTransform.TranslateInPlace(translation + m.navigationBarToWindowTransform->GetTranslation());
-        } else {
-          m.prevReorient = vrb::Quaternion(reorientTransform);
-        }
+        // Must run before reorientTransform is replaced below by a rotation-only
+        // matrix, as the distance is derived from the controller's position.
         ThrottledWindowDistanceComputation(reorientTransform);
+
+        Quaternion controllerOrientation(reorientTransform);
+        if (!m.windowMoveStartOrientation) {
+          m.windowMoveStartOrientation = controllerOrientation;
+          // Anchor the gesture on the rotation the window already has. Reorient() assigns the
+          // reorientation matrix rather than accumulating into it, so without an anchor a zero
+          // rotation would mean the neutral orientation rather than "leave the window alone".
+          // **VERY IMPORTANT**: we invert it on purpose beacuse vrb::Quaternion(Matrix) and
+          // vrb::Matrix::Rotation() disagree on handedness, so Rotation(Quaternion(m)) yields the
+          // transpose of m. The inverse is what survives the round trip back through Reorient().
+          m.windowMoveAnchorRotation = vrb::Quaternion(m.device->GetReorientTransform()).Inverse();
+        }
+        // Turn the window by however much the controller has turned since this grab started (on top
+        // of where the window already was). Measuring from the start of the grab rather than from a
+        // fixed orientation is what keeps re-grabbing with the hand in a different pose (the usual
+        // case) from moving the window.
+        Quaternion rotation = (controllerOrientation.Inverse() * *m.windowMoveStartOrientation)
+                              * *m.windowMoveAnchorRotation;
+        if (m.previousWindowRotation) {
+          rotation = vrb::Quaternion::Slerp(*m.previousWindowRotation, rotation, 0.25f).Normalize();
+        }
+
+        reorientTransform = vrb::Matrix::Rotation(rotation);
+        m.previousWindowRotation = std::move(rotation);
+        m.reorientRequested = true;
       }
       m.device->Reorient(reorientTransform, m.lockMode == LockMode::HEAD ? DeviceDelegate::ReorientMode::SIX_DOF : DeviceDelegate::ReorientMode::NO_ROLL);
+    } else {
+        m.previousWindowRotation.reset();
+        m.windowMoveStartOrientation.reset();
+        m.windowMoveAnchorRotation.reset();
+        m.windowMoveLastExtension.reset();
     }
     if (m.reorientRequested)
       relayoutWidgets = std::exchange(m.reorientRequested, false);
@@ -1309,12 +1332,6 @@ BrowserWorld::EndFrame() {
     m.device->EndFrame();
   }
   m.drawHandler = nullptr;
-
-  // Update the 3d audio engine with the most recent head rotation.
-  const vrb::Matrix &head = m.device->GetHeadTransform();
-  const vrb::Vector p = head.GetTranslation();
-  const vrb::Quaternion q(head);
-  VRBrowser::HandleAudioPose(q.x(), q.y(), q.z(), q.w(), p.x(), p.y(), p.z());
 }
 
 void
@@ -1495,10 +1512,7 @@ BrowserWorld::UpdateWidget(int32_t aHandle, const WidgetPlacementPtr& aPlacement
   float worldWidth = 0.0f, worldHeight = 0.0f;
   widget->GetWorldSize(worldWidth, worldHeight);
 
-  float newWorldWidth = aPlacement->worldWidth;
-  if (newWorldWidth <= 0.0f) {
-    newWorldWidth = aPlacement->width * WidgetPlacement::kWorldDPIRatio;
-  }
+  float newWorldWidth = aPlacement->GetWorldWidth();
 
   if (newWorldWidth != worldWidth || oldWidth != aPlacement->width || oldHeight != aPlacement->height) {
     widget->SetWorldWidth(newWorldWidth);
@@ -1806,11 +1820,6 @@ BrowserWorld::SetCylinderDensity(const float aDensity) {
   for (WidgetPtr& widget: m.widgets) {
     m.UpdateWidgetCylinder(widget, aDensity);
   }
-}
-
-void
-BrowserWorld::SetCPULevel(const device::CPULevel aLevel) {
-  m.device->SetCPULevel(aLevel);
 }
 
 void
@@ -2331,11 +2340,6 @@ JNI_METHOD(void, deleteCallbackNative)
     auto func = reinterpret_cast<std::function<void()> *>((uintptr_t)aCallback);
     delete func;
   }
-}
-
-JNI_METHOD(void, setCPULevelNative)
-(JNIEnv*, jobject, jint aCPULevel) {
-  crow::BrowserWorld::Instance().SetCPULevel(static_cast<crow::device::CPULevel>(aCPULevel));
 }
 
 JNI_METHOD(void, setWebXRIntersitialStateNative)
