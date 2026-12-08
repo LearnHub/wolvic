@@ -23,6 +23,7 @@ import io.opentelemetry.android.agent.session.SessionIdTimeoutHandler;
 import io.opentelemetry.android.agent.session.SessionManager;
 import io.opentelemetry.android.config.OtelRumConfig;
 import io.opentelemetry.android.features.diskbuffering.DiskBufferingConfig;
+import io.opentelemetry.android.features.diskbuffering.SignalFromDiskExporter;
 import io.opentelemetry.android.instrumentation.activity.ActivityLifecycleInstrumentation;
 import io.opentelemetry.android.instrumentation.sessions.SessionInstrumentation;
 import io.opentelemetry.api.common.AttributeKey;
@@ -187,7 +188,13 @@ public class OpenTelemetry implements ITelemetry {
 
     @Override
     public void start() {
-        assert mRUM == null;
+        if (mRUM != null) {
+            return;
+        }
+        // opentelemetry-android 1.x keeps the disk exporter in a process-wide set-once singleton
+        // and throws (on a background thread, killing the app) if a second build sets it. Clear it
+        // so telemetry can be turned off and on again in the same process.
+        SignalFromDiskExporter.Companion.resetForTesting();
         initializeOpenTelemetryAndroid();
     }
 

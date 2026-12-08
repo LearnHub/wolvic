@@ -337,7 +337,10 @@ public class VRBrowserActivity extends PlatformActivity implements WidgetManager
         SettingsStore.getInstance(getBaseContext()).setPid(Process.myPid());
         ((VRBrowserApplication)getApplication()).onActivityCreate(this);
 
-        if (!DeviceType.isHVRBuild() && SettingsStore.getInstance(getBaseContext()).isTelemetryEnabled()) {
+        // One OpenTelemetry instance per process: the activity can be re-created (e.g. relaunched
+        // for an immersive intent) and opentelemetry-android keeps process-wide singletons.
+        if (!DeviceType.isHVRBuild() && SettingsStore.getInstance(getBaseContext()).isTelemetryEnabled()
+                && !TelemetryService.hasService()) {
             TelemetryService.setService(new OpenTelemetry(getApplication()));
         }
 

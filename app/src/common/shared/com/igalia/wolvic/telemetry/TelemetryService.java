@@ -35,6 +35,10 @@ public class TelemetryService {
         }
     }
 
+    public static boolean hasService() {
+        return service != null;
+    }
+
     public static void setService(ITelemetry impl) {
         service = impl;
         if (started && service != null) {
