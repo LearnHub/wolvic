@@ -41,6 +41,7 @@ import java.util.Map;
 
 import org.chromium.content_public.browser.WebContentsObserver;
 import org.chromium.content_public.browser.GlobalRenderFrameHostId;
+import org.chromium.content_public.browser.Page;
 import org.chromium.url.GURL;
 import android.text.TextUtils;
 import org.json.JSONObject;
@@ -123,7 +124,7 @@ public class SessionImpl implements WSession, DownloadManagerBridge.Delegate {
                 new WebContentsObserver(wc)
                 {
                     @Override
-                    public void didFinishLoadInPrimaryMainFrame(GlobalRenderFrameHostId rfhId, GURL gurl, boolean isKnownValid, int rfhLifecycleState)
+                    public void didFinishLoadInPrimaryMainFrame(Page page, GlobalRenderFrameHostId rfhId, GURL gurl, boolean isKnownValid, int rfhLifecycleState)
                     {
                         // Parse out any XPath parameters from the original URI
                         String loadedUrl = gurl.getSpec();
@@ -172,7 +173,7 @@ public class SessionImpl implements WSession, DownloadManagerBridge.Delegate {
                                             "})();";
 
                             mTab.loadUrl("javascript:" + jsXPath);
-                            destroy();
+                            observe(null);
                             return;
                         }
                     }
