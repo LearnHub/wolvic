@@ -314,6 +314,14 @@ struct DeviceDelegateOpenXR::State {
     VRB_LOG("OpenXR system name: %s", systemProperties.systemName);
 
     layersEnabled = systemProperties.graphicsProperties.maxLayerCount > 1 && OpenXRExtensions::IsExtensionSupported(XR_KHR_ANDROID_SURFACE_SWAPCHAIN_EXTENSION_NAME);
+    // Avantis CVR655 (Snapdragon Spaces runtime): advertises multiple layers and the surface
+    // swapchain extension, but rejects the compressed (ETC2) cubemap skybox swapchain with
+    // XR_ERROR_SWAPCHAIN_FORMAT_UNSUPPORTED. Compositor layers were never enabled on this device
+    // before (SettingsStore.getLayersEnabled() only allowed Oculus/Pico/PFDM), so keep them off.
+    if (deviceType == device::AvantisCVR655) {
+        layersEnabled = false;
+        VRB_LOG("OpenXR: compositor layers disabled on Avantis CVR655");
+    }
     if (systemProperties.graphicsProperties.maxLayerCount == 0)
         VRB_ERROR("OpenXR runtime reports 0 layers. There must be at least 1");
 
