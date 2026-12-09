@@ -220,6 +220,11 @@ public class RuntimeImpl implements WRuntime {
         // window.outerWidth/Height -- so the panel value shrinks the video. The view (surface)
         // bounds are the correct "window" bounds for us (the pre-M14x behaviour).
         String disableFeatures = "AndroidUseCorrectWindowBounds";
+        // Avantis: disable WebXR Layers. When the engine exposes it, three.js (r1xx, e.g. A-Frame
+        // 1.3 / A-Painter) renders into an XRProjectionLayer via a multisampled blit that fails
+        // every frame on this backend (GL_INVALID_OPERATION in glBlitFramebuffer) -> black
+        // immersive view. Without it, three.js falls back to XRWebGLLayer, which renders fine.
+        disableFeatures += ",WebXRLayers";
         if (BuildConfig.FLAVOR_abi.equals("x64"))
             disableFeatures += ",Vulkan";
         CommandLine.getInstance().appendSwitchWithValue("disable-features", disableFeatures);
