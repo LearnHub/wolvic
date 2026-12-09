@@ -102,8 +102,8 @@ def isWebKitAvailable = {
 
 // Version names for Gecko and Chromium releases.
 def GECKO_VERSION_NAME = '1.11'
-// Avantis: our own ClassVR Browser version for the Chromium build (upstream main is 1.5)
-def CHROMIUM_VERSION_NAME = '1.2.6'
+// Avantis: Chromium build version = <upstream base>-avn<N> (upstream base 1.5 = Igalia main merged 2026-12)
+def CHROMIUM_VERSION_NAME = '1.5-avn1'
 
 android {
     namespace = 'com.igalia.wolvic'
