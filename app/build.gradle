@@ -103,7 +103,7 @@ def isWebKitAvailable = {
 // Version names for Gecko and Chromium releases.
 def GECKO_VERSION_NAME = '1.11'
 // Avantis: Chromium build version = <upstream base>-avn<N> (upstream base 1.5 = Igalia main merged 2026-12)
-def CHROMIUM_VERSION_NAME = '1.5-avn1'
+def CHROMIUM_VERSION_NAME = '1.5-avn2'
 
 android {
     namespace = 'com.igalia.wolvic'
